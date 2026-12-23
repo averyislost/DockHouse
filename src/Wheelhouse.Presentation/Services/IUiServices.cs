@@ -88,4 +88,7 @@ public interface IUiServices
     Cd.ExistingSongsAnswer AskAboutExistingSongs(Cd.ExistingSongsQuestion question);
 
     void RevealInExplorer(string path);
+
+    /// <summary>Opens an https page in the person's browser.</summary>
+    void OpenWebPage(string address);
 }

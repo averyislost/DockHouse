@@ -17,6 +17,7 @@ public static class UpdateTests
         Due(t);
         Tags(t);
         await Answers(t);
+        await Bar(t);
     }
 
     internal static string Release(string tag, string? asset = null, string? page = null) =>
@@ -76,5 +77,101 @@ public static class UpdateTests
         t.Equal("addresses elsewhere: our own release page instead", $"{Repo}releases/tag/v0.8.0 {Repo}releases/tag/v0.8.0", $"{elsewhere.Update?.Page} {elsewhere.Update?.Download}");
         var bare = (await Ask(() => Json("""{ "tag_name": "v0.8.0" }"""))).Result;
         t.Equal("no installer in it: Download opens the release page", Repo + "releases/tag/v0.8.0", bare.Update?.Download);
+    }
+
+    private sealed class FakeChecker : IUpdateChecker
+    {
+        public int Asked;
+        public UpdateResult Answer = new(UpdateAnswer.UpToDate);
+        public Task<UpdateResult> CheckAsync(CancellationToken ct) { Asked++; return Task.FromResult(Answer); }
+    }
+
+    private static UpdateResult Found(string v) =>
+        new(UpdateAnswer.Newer, new AppUpdate(Version.Parse(v), $"{Repo}releases/tag/v{v}", $"{Repo}releases/download/v{v}/Wheelhouse-Setup-{v}.exe"));
+
+    private static async Task Bar(Check t)
+    {
+        var settings = new AppSettings();
+        var checker = new FakeChecker { Answer = Found("0.8.0") };
+        var ui = new FakeUi();
+        var (saves, busy, now) = (0, false, Now);
+        UpdateBarViewModel New(string have = "0.7.0") =>
+            new(checker, settings, () => saves++, () => busy, ui, Version.Parse(have), () => now) { StartDelay = TimeSpan.Zero };
+
+        var bar = New();
+        t.True("nothing shows before a check", !bar.IsShown);
+        await bar.StartAsync();
+        t.True("found: shown", bar.IsShown);
+        t.Equal("found: the words", "Wheelhouse 0.8.0 is available. You have 0.7.0.", bar.Text);
+        t.True("found: noted and saved", settings.LastUpdateCheck == now && settings.FoundVersion == "0.8.0" && saves > 0);
+        bar.WhatsNewCommand.Execute(null);
+        bar.DownloadCommand.Execute(null);
+        t.Equal("the buttons open the page and the installer", $"{Repo}releases/tag/v0.8.0 {Repo}releases/download/v0.8.0/Wheelhouse-Setup-0.8.0.exe", string.Join(" ", ui.Pages));
+
+        busy = true; bar.Refresh();
+        t.True("hidden during a sync or CD import", !bar.IsShown);
+        busy = false; bar.Refresh();
+        t.True("back afterwards", bar.IsShown);
+        bar.CloseCommand.Execute(null);
+        t.True("×: gone", !bar.IsShown);
+
+        now += TimeSpan.FromDays(1);
+        bar = New();
+        await bar.StartAsync();
+        t.True("next start, same week: shown again", bar.IsShown);
+        t.Equal("… without asking GitHub", 1, checker.Asked);
+        bar.SkipCommand.Execute(null);
+        t.True("skipped: gone, saved", !bar.IsShown && settings.SkippedVersion == "0.8.0");
+
+        now += TimeSpan.FromDays(7);
+        bar = New();
+        await bar.StartAsync();
+        t.True("a week later it asks again, and the skipped one stays away", checker.Asked == 2 && !bar.IsShown);
+        await bar.CheckNowAsync();
+        t.True("Check for Updates… shows a skipped one", bar.IsShown);
+        t.Equal("… without a message box", 0, ui.Errors.Count);
+        checker.Answer = Found("0.8.1");
+        now += TimeSpan.FromDays(7);
+        bar = New();
+        await bar.StartAsync();
+        t.True("newer than the skipped one: shown", bar.IsShown && bar.Text.Contains("0.8.1"));
+
+        bar = New("0.8.1");
+        await bar.StartAsync();
+        t.True("after updating: nothing to say", !bar.IsShown);
+
+        checker.Answer = new(UpdateAnswer.UpToDate);
+        await bar.CheckNowAsync();
+        t.Equal("Check for Updates…, up to date: says so", 1, ui.Errors.Count);
+        t.True("… and forgets the one found earlier", settings.FoundVersion is null);
+        checker.Answer = new(UpdateAnswer.Unreachable);
+        var last = settings.LastUpdateCheck;
+        await bar.CheckNowAsync();
+        t.True("Check for Updates…, offline: says so, not noted as a check", ui.Errors.Count == 2 && settings.LastUpdateCheck == last);
+
+        now += TimeSpan.FromDays(8);
+        bar = New("0.8.1");
+        await bar.StartAsync();
+        t.True("offline at a start: silent, tried again next time", ui.Errors.Count == 2 && UpdateRules.IsDue(settings, now));
+
+        checker.Answer = Found("0.9.0");
+        var asked = checker.Asked;
+        bar.ToggleWeeklyCommand.Execute(null);
+        t.True("switched off: saved", !settings.CheckForUpdates && !bar.ChecksWeekly);
+        bar = New("0.8.1");
+        await bar.StartAsync();
+        t.True("switched off: no request, no bar", checker.Asked == asked && !bar.IsShown);
+
+        busy = true;
+        await bar.CheckNowAsync();
+        t.True("asked for by hand: shown even during a sync", bar.IsShown);
+
+        settings.CheckForUpdates = true; settings.LastUpdateCheck = now; settings.SkippedVersion = null; busy = false;
+        settings.FoundVersion = "0.9.0"; settings.FoundDownload = "https://evil.example/x.exe";
+        ui.Pages.Clear();
+        bar = New("0.8.1");
+        await bar.StartAsync();
+        bar.DownloadCommand.Execute(null);
+        t.Equal("a changed address in settings.json isn't opened", Repo + "releases/tag/v0.9.0", string.Join(" ", ui.Pages));
     }
 }

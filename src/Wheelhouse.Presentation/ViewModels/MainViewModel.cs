@@ -623,6 +623,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        Updates?.Stop();
         DisposeDevices();
         FlushEqualizerSave();   // all settings, equalizer changes made a moment ago included
         _searchTimer.Dispose();

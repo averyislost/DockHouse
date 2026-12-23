@@ -189,6 +189,13 @@ public sealed class WpfUiServices : IUiServices
         catch (Exception ex) { ShowError("Couldn't open the file page", ex.Message); }
     }
 
+    public void OpenWebPage(string address)
+    {
+        if (!address.StartsWith("https://", StringComparison.Ordinal)) return;
+        try { Process.Start(new ProcessStartInfo(address) { UseShellExecute = true }); }
+        catch (Exception ex) { ShowError("Couldn't open your browser", ex.Message); }
+    }
+
     public void RevealInExplorer(string path)
     {
         try

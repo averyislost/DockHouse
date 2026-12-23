@@ -291,6 +291,9 @@ internal sealed class FakeUi : IUiServices
     }
     /// <summary>Every plain message shown.</summary>
     public List<(string Title, string Message)> Messages { get; } = new();
+    /// <summary>Every web page opened.</summary>
+    public List<string> Pages { get; } = [];
+    public void OpenWebPage(string address) => Pages.Add(address);
     public void ShowError(string title, string message)
     {
         lock (Messages) Messages.Add((title, message));
