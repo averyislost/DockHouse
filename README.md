@@ -2,7 +2,7 @@
 
 Your music library, your CDs, and your iPod, all in one place. Wheelhouse is a free, open-source music player for Windows, with a familiar layout.
 
-**Early version (0.1).** There is no installer yet, so for now you build it yourself (see below).
+**Early version (0.7).** It does nearly everything planned for the full release, but few people have tried it yet.
 
 ## What it does
 
@@ -22,9 +22,16 @@ Syncing has been tried on an iPod classic 7th gen only. It is switched on for ev
 
 Wheelhouse backs up the iPod's song list before every sync. That backup holds no music, but it does hold the list of music currently on the iPod, as well as Playlist data. 
 
-## Building it
+## Installing it
 
 You need 64-bit Windows 10 (version 1809) or later.
+
+1. Download **Wheelhouse-Setup-x.y.z.exe** from [the latest release](https://github.com/averyislost/Wheelhouse/releases/latest) and run it. Everything Wheelhouse needs is included.
+2. Windows may say it protected your PC, because the installer isn't signed yet. Choose **More info**, then **Run anyway**. To check that you have the real file, compare the result of `Get-FileHash .\Wheelhouse-Setup-x.y.z.exe` in PowerShell with `SHA256SUMS.txt` on the release page.
+
+To update, run the newer installer. Your library and settings are kept. They are also kept when you uninstall Wheelhouse, unless you choose to delete them.
+
+## Building it yourself
 
 1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (free, from Microsoft; choose Windows x64). You don't need Visual Studio.
 2. Download this project (**Code ▸ Download ZIP**) and unzip it somewhere permanent.
@@ -36,7 +43,7 @@ If the build fails, `build-log.txt` opens by itself. To update, replace the file
 
 ## Your data and privacy
 
-Your library and settings stay on your PC, in `%LOCALAPPDATA%\Wheelhouse`. There is no account and no tracking. Wheelhouse goes online to look up a CD you put in, and when you use a look-up on songs/albums or podcasts. [NOTICE.md](NOTICE.md) lists every service and what is sent.
+Your library and settings stay on your PC, in `%LOCALAPPDATA%\Wheelhouse`. There is no account and no tracking. Wheelhouse goes online to look up a CD you put in, and when you use a look-up on songs/albums or podcasts. Once a week it asks GitHub whether there is a newer version (**Help ▸ Check for Updates Every Week** turns this off). [NOTICE.md](NOTICE.md) lists every service and what is sent.
 
 ## Known limits
 
@@ -57,7 +64,6 @@ Your library and settings stay on your PC, in `%LOCALAPPDATA%\Wheelhouse`. There
 
 ## What's next
 
-- An installer
 - Importing ratings, play counts and playlists from MediaMonkey and iTunes
 - Looking up missing or messy song details
 - A "Repair this iPod" check

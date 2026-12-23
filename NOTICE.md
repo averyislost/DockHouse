@@ -32,6 +32,10 @@ The iTunesDB test fixtures in `tests/Wheelhouse.SelfTest/Fixtures/iTunesDB` are 
 |---|---|---|
 | NAudio | MIT | Audio decoding and output |
 | TagLib# (TagLibSharp) | LGPL-2.1 | Reading and writing song tags |
+| .NET 10 (included by the installer) | MIT | What Wheelhouse runs on |
+
+The installer puts their licence texts next to `Wheelhouse.exe`: `NAudio-LICENSE.txt`, `TagLibSharp-LICENSE.txt`, `dotnet-LICENSE.txt` and
+`dotnet-ThirdPartyNotices.txt`. TagLib# is used unchanged, as a file of its own (`TagLibSharp.dll`) that can be replaced.
 
 ## Online services
 
@@ -54,6 +58,7 @@ in `%LOCALAPPDATA%\Wheelhouse\ArtistPhotos`; "Use Album Art" deletes it.
 | Apple's podcast directory (the public search at `itunes.apple.com`) | Finding a podcast, only when you search in "Add Podcast". It gets the words you type; the small covers in the list come from Apple's servers | Apple's terms for its search service; the shows and their covers belong to their makers |
 | The podcasts you subscribe to (each show's own server) | The show's feed, its cover and the episodes: when you subscribe, check or download, and by itself only for shows with "Download new episodes" on | Belong to their makers |
 | Wikimedia Commons (<https://commons.wikimedia.org>) | The artist's photo | Each photo has its own licence; right-click the artist ▸ Photo Credit… shows the author, the licence and the file page |
+| GitHub (<https://api.github.com>) | The number of the latest Wheelhouse version: once a week (Help ▸ Check for Updates Every Week turns it off) and with Check for Updates… | GitHub's terms |
 
 ## ffmpeg (shipped next to the app)
 
@@ -75,9 +80,9 @@ imports from CDs (→ ALAC, FLAC, AAC or MP3) by running
 The programs and the source archives aren't kept in the source repository (git-ignored, in `tools/ffmpeg/` and
 `tools/ffmpeg/source/`); the script has the archives' SHA-256 and builds from exactly those, unchanged.
 
-**Source offer. Before giving Wheelhouse to anyone else:** put the two archives in `tools/ffmpeg/source/` and
-`tools/ffmpeg/build-ffmpeg.sh` next to the download (or in the same package). They are the complete source of the
-`ffmpeg.exe` that goes with it. Links to ffmpeg.org alone aren't enough, as those files may move.
+**Source offer.** Every release has the source beside the installer: Wheelhouse's own in `Wheelhouse-x.y.z-source.zip`, and in
+`third-party-source.zip` the two archives from `tools/ffmpeg/source/` with `build-ffmpeg.sh` (the complete source of the
+`ffmpeg.exe` that goes with it) and TagLib#'s source (without its tests and their sample music). `make-release.cmd` gathers them; anyone who passes the installer on must pass these on too. Links to ffmpeg.org alone aren't enough, as those files may move.
 
 gyan.dev's 9.1 essentials build (`tools/ffmpeg/full/`) is used only by the tests and never given to anyone.
 
