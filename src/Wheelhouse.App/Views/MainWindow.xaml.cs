@@ -135,7 +135,7 @@ public partial class MainWindow : Window
             }
             return;
         }
-        if (mode is "music" or "about" or "get-info" or "equalizer" or "checkup" or "checkup-made-up")
+        if (mode is "music" or "update" or "about" or "get-info" or "equalizer" or "checkup" or "checkup-made-up")
         {
             // Same safe practice run, but the main Music view stays in front (screenshots of the menu bar, dividers…).
             _vm.SelectedSource = _vm.MusicSource;

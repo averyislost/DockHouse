@@ -12,3 +12,6 @@ tools/ffmpeg/*
 # Working notes: kept on this PC only, not in git.
 /docs/
 /CLAUDE.md
+# What make-release.cmd makes, and the source archives it packs beside the installer.
+/dist/
+/tools/release/source/
