@@ -48,6 +48,14 @@ $dotnetFolder = Split-Path $dotnet
 Copy-Item (Join-Path $dotnetFolder 'LICENSE.txt') (Join-Path $app 'dotnet-LICENSE.txt')
 Copy-Item (Join-Path $dotnetFolder 'ThirdPartyNotices.txt') (Join-Path $app 'dotnet-ThirdPartyNotices.txt')
 
+# Nothing personal goes out: the program must not hold this PC's folder names.
+$latin = [Text.Encoding]::GetEncoding(28591)
+foreach ($file in Get-ChildItem $app -File | Where-Object { $_.Name -like 'Wheelhouse*' -or $_.Name -like 'ffmpeg*' }) {
+    if ($latin.GetString([IO.File]::ReadAllBytes($file.FullName)).IndexOf("\Users\$env:USERNAME", [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+        Stop-Release "$($file.Name) has this PC's user name in it (see PathMap in Directory.Build.props)."
+    }
+}
+
 # --- 3. The installer ---
 Write-Host ' Making the installer...'
 $options = @("/DAppVersion=$version", "/DSource=$app", "/DOutput=$out", '/Qp')
@@ -63,7 +71,7 @@ Test-Step 'Packing the source code'
 Compress-Archive -Path 'tools\ffmpeg\source\ffmpeg-9.1.tar.xz', 'tools\ffmpeg\source\lame-3.100.tar.gz', 'tools\ffmpeg\build-ffmpeg.sh', 'tools\ffmpeg\README.txt', 'tools\release\source\taglib-sharp-2.3.0.zip' `
     -DestinationPath (Join-Path $out 'third-party-source.zip') -CompressionLevel NoCompression
 $sums = Get-ChildItem $out -File | Sort-Object Name | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name }
-[IO.File]::WriteAllLines((Join-Path $out 'SHA256SUMS.txt'), $sums)
+[IO.File]::WriteAllText((Join-Path $out 'SHA256SUMS.txt'), (($sums -join "`n") + "`n"))
 Remove-Item $app -Recurse -Force
 
 Write-Host ''
