@@ -38,6 +38,7 @@ foreach ($folder in $out, $app) { if (Test-Path $folder) { Remove-Item $folder -
 Write-Host ' Building the app...'
 & $dotnet publish 'src\Wheelhouse.App\Wheelhouse.App.csproj' -c Release -r win-x64 --self-contained true "-p:Version=$version" -o $app --nologo -v quiet
 Test-Step 'Building the app'
+Remove-Item (Join-Path $app '*.pdb')   # for debugging only, and they hold this PC's folder names
 Copy-Item 'tools\ffmpeg\ffmpeg.exe' $app
 Copy-Item 'tools\ffmpeg\LICENSE' (Join-Path $app 'ffmpeg-LICENSE.txt')
 Copy-Item 'tools\ffmpeg\README.txt' (Join-Path $app 'ffmpeg-README.txt')
@@ -48,10 +49,10 @@ $dotnetFolder = Split-Path $dotnet
 Copy-Item (Join-Path $dotnetFolder 'LICENSE.txt') (Join-Path $app 'dotnet-LICENSE.txt')
 Copy-Item (Join-Path $dotnetFolder 'ThirdPartyNotices.txt') (Join-Path $app 'dotnet-ThirdPartyNotices.txt')
 
-# Nothing personal goes out: the program must not hold this PC's folder names.
+# Nothing personal goes out: the program must not hold this PC's folder names, so not the user name either.
 $latin = [Text.Encoding]::GetEncoding(28591)
 foreach ($file in Get-ChildItem $app -File | Where-Object { $_.Name -like 'Wheelhouse*' -or $_.Name -like 'ffmpeg*' }) {
-    if ($latin.GetString([IO.File]::ReadAllBytes($file.FullName)).IndexOf("\Users\$env:USERNAME", [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+    if ($latin.GetString([IO.File]::ReadAllBytes($file.FullName)).IndexOf($env:USERNAME, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
         Stop-Release "$($file.Name) has this PC's user name in it (see PathMap in Directory.Build.props)."
     }
 }
