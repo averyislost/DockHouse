@@ -31,6 +31,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- ================= Menu bar =================
@@ -181,6 +182,9 @@
             </MenuItem>
             <MenuItem Header="_Help">
                 <MenuItem Header="_Keyboard Shortcuts…" Click="OnShortcutsClick" />
+                <Separator />
+                <MenuItem Header="Check for _Updates…" Command="{Binding Updates.CheckNowCommand}" />
+                <MenuItem Header="Check for Updates Every _Week" Command="{Binding Updates.ToggleWeeklyCommand}" IsChecked="{Binding Updates.ChecksWeekly, Mode=OneWay}" />
                 <Separator />
                 <MenuItem Header="_About Wheelhouse" Click="OnAboutClick" />
             </MenuItem>
@@ -938,8 +942,22 @@
                    DragStarted="OnSplitterDragStarted" DragDelta="OnSplitterDragDelta" PreviewMouseLeftButtonDown="OnSplitterMouseDown" />
         </Grid>
 
+        <!-- ================= A newer version is out (Updates/UpdateBarViewModel) ================= -->
+        <Border Grid.Row="3" Background="{DynamicResource ChromeBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="14,4,8,4"
+                DataContext="{Binding Updates}" Visibility="{Binding IsShown, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
+            <DockPanel LastChildFill="True">
+                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Command="{Binding CloseCommand}" Content="✕" Padding="8,4" Margin="6,0,0,0"
+                        Foreground="{DynamicResource TextMuted}" ToolTip="Close" AutomationProperties.Name="Close the update message" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Command="{Binding SkipCommand}" Content="Skip This Version" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource RaisedButton}" Command="{Binding DownloadCommand}" Content="Download" MinHeight="26" Margin="6,0" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Command="{Binding WhatsNewCommand}" Content="What's New" />
+                <TextBlock Text="{Binding Text}" FontSize="13" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+        </Border>
+
         <!-- ================= Status bar ================= -->
-        <Border Grid.Row="3" Height="30" Background="{DynamicResource ChromeBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+        <Border Grid.Row="4" Height="30" Background="{DynamicResource ChromeBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
             <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         </Border>
     </Grid>

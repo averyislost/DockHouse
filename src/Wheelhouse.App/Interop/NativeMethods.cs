@@ -69,6 +69,10 @@ internal static class NativeMethods
         return new Thickness(x, y, x, y);
     }
 
+    /// <summary>The app's name for Windows (taskbar, volume pop-up): the installer's Start menu shortcut has the same id.</summary>
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    public static extern int SetCurrentProcessExplicitAppUserModelID(string id);
+
     [DllImport("kernel32.dll")]
     private static extern uint SetThreadExecutionState(uint flags);
 

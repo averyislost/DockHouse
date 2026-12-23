@@ -14,6 +14,7 @@ using Wheelhouse.Presentation.ArtistPhotos;
 using Wheelhouse.Presentation.Cd;
 using Wheelhouse.Presentation.Services;
 using Wheelhouse.Presentation.Sync;
+using Wheelhouse.Presentation.Updates;
 using Wheelhouse.Presentation.ViewModels;
 
 namespace Wheelhouse.App;
@@ -31,6 +32,8 @@ public partial class App : Application
     private ShellFileRecycler? _recycler;
     private Presentation.Podcasts.PodcastLibrary? _podcasts;
     private PlaybackStateStore? _playbackStore;
+    private UpdateChecker? _updates;
+    private static Mutex? _running;
 
     public static bool IsDark { get; private set; }
 
@@ -40,6 +43,10 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        _running = new Mutex(false, "averyislost.Wheelhouse.Running");   // the installer waits while this exists (tools/release/wheelhouse.iss)
+#if !DEBUG
+        NativeMethods.SetCurrentProcessExplicitAppUserModelID("averyislost.Wheelhouse");   // before any window; the same as the Start menu shortcut's
+#endif
         base.OnStartup(e);
         Directory.CreateDirectory(DataFolder);
         Log.Initialize(Path.Combine(DataFolder, "wheelhouse.log"));
@@ -214,6 +221,23 @@ public partial class App : Application
             _watcher.Start();
         }
 
+        // The update message. Only Release builds ask by themselves; Help ▸ Check for Updates… works in every build but the practice mode.
+        if (!IsPracticeMode)
+        {
+            _updates = UpdateChecker.Online();
+            var bar = _viewModel.AttachUpdates(_updates, UpdateChecker.Current);
+#if !DEBUG
+            _ = bar.StartAsync();
+#endif
+        }
+#if DEBUG
+        else
+        {
+            var bar = _viewModel.AttachUpdates(new Practice.PracticeUpdates(), UpdateChecker.Current);
+            if (PracticeOpen == "update") _ = bar.CheckNowAsync();
+        }
+#endif
+
         var window = new MainWindow(_viewModel);
         MainWindow = window;
         window.ShowAtStart();   // or the mini player, when the last run ended in it
@@ -334,6 +358,7 @@ public partial class App : Application
             // The queue and position, while the player still knows where it is.
             if (_viewModel is not null) _playbackStore?.Save(_viewModel.CapturePlaybackState());
             _viewModel?.Dispose();
+            _updates?.Dispose();
             _podcasts?.Dispose();      // before the library: stops the downloads
             _watcher?.Dispose();
             _player?.Dispose();

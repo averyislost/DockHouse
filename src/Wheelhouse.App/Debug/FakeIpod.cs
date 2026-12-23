@@ -39,8 +39,9 @@ public static class FakeIpod
     /// "porthole" plays a song muted like "mini", with the big porthole open and the small one in Now Playing.
     /// "porthole-full" is that over the whole screen, and writes to the log how smoothly it runs.
     /// "checkup" opens the Library Checkup on the library copy, "checkup-made-up" on a few made-up songs with something wrong (<see cref="CheckupSongs"/>).
+    /// "update" is "music" with the message that a (made-up) newer version is out.
     /// Every practice mode starts in the full window, whatever the real settings say (the switch is saved to the temp ones only).</summary>
-    public static readonly string[] Modes = ["ipod", "ipod-review", "ipod-sync", "ipod-selected", "ipod-overview", "ipod-overview-open", "ipod-unsupported", "ipod-contents", "ipod-backups", "ipod-restore", "music", "recent", "artists", "albums", "genres", "audiobooks", "podcasts", "cd", "cd-play", "cd-import", "cd-cover", "about", "get-info", "equalizer", "mini", "checkup", "checkup-made-up", "porthole", "porthole-full"];
+    public static readonly string[] Modes = ["ipod", "ipod-review", "ipod-sync", "ipod-selected", "ipod-overview", "ipod-overview-open", "ipod-unsupported", "ipod-contents", "ipod-backups", "ipod-restore", "music", "update", "recent", "artists", "albums", "genres", "audiobooks", "podcasts", "cd", "cd-play", "cd-import", "cd-cover", "about", "get-info", "equalizer", "mini", "checkup", "checkup-made-up", "porthole", "porthole-full"];
 
     /// <summary>The practice CD's converter: the usual one, else the copy in the project's tools\ffmpeg (build.cmd puts
     /// it beside the app, a Debug build doesn't). Null when neither is there: Import is then off with its reason.</summary>
@@ -327,6 +328,17 @@ public sealed class DrawnPhotos(System.Windows.Threading.Dispatcher dispatcher) 
         using var stream = new MemoryStream();
         encoder.Save(stream);
         return stream.ToArray();
+    }
+}
+
+/// <summary>The practice modes' made-up newer version: nothing goes online.</summary>
+internal sealed class PracticeUpdates : Presentation.Updates.IUpdateChecker
+{
+    public Task<Presentation.Updates.UpdateResult> CheckAsync(CancellationToken ct)
+    {
+        var version = new Version(99, 0, 0);
+        var page = Presentation.Updates.UpdateRules.ReleasePage(version);
+        return Task.FromResult(new Presentation.Updates.UpdateResult(Presentation.Updates.UpdateAnswer.Newer, new(version, page, page)));
     }
 }
 #endif
