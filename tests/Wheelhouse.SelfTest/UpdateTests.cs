@@ -18,6 +18,7 @@ public static class UpdateTests
         Tags(t);
         await Answers(t);
         await Bar(t);
+        await LeavesByItself(t);
     }
 
     internal static string Release(string tag, string? asset = null, string? page = null) =>
@@ -102,7 +103,7 @@ public static class UpdateTests
         t.True("nothing shows before a check", !bar.IsShown);
         await bar.StartAsync();
         t.True("found: shown", bar.IsShown);
-        t.Equal("found: the words", "Wheelhouse 0.8.0 is available. You have 0.7.0.", bar.Text);
+        t.Equal("found: the words", "Wheelhouse 0.8.0 is available | You have Wheelhouse 0.7.0.", bar.Text + " | " + bar.Details);
         t.True("found: noted and saved", settings.LastUpdateCheck == now && settings.FoundVersion == "0.8.0" && saves > 0);
         bar.WhatsNewCommand.Execute(null);
         bar.DownloadCommand.Execute(null);
@@ -173,5 +174,49 @@ public static class UpdateTests
         await bar.StartAsync();
         bar.DownloadCommand.Execute(null);
         t.Equal("a changed address in settings.json isn't opened", Repo + "releases/tag/v0.9.0", string.Join(" ", ui.Pages));
+    }
+
+    private static async Task LeavesByItself(Check t)
+    {
+        var waits = new List<(TimeSpan Time, TaskCompletionSource Over, CancellationToken Ct)>();
+        Task Wait(TimeSpan time, CancellationToken ct)
+        {
+            var over = new TaskCompletionSource();
+            ct.Register(() => over.TrySetCanceled());
+            waits.Add((time, over, ct));
+            return over.Task;
+        }
+        int Running() => waits.Count(w => !w.Ct.IsCancellationRequested && !w.Over.Task.IsCompleted);
+        var settings = new AppSettings();
+        var checker = new FakeChecker { Answer = Found("0.8.0") };
+        var busy = false;
+        UpdateBarViewModel New() => new(checker, settings, () => { }, () => busy, new FakeUi(), new Version(0, 7, 0), () => Now) { StartDelay = TimeSpan.Zero, Wait = Wait };
+
+        var bar = New();
+        await bar.StartAsync();
+        t.True("the note stays 30 seconds", bar.IsShown && waits is [{ Time.TotalSeconds: 30 }]);
+        bar.IsPointedAt = true;
+        t.True("the mouse is on it: no time runs", bar.IsShown && Running() == 0);
+        bar.IsPointedAt = false;
+        t.Equal("the mouse left: 30 seconds from the beginning", 1, Running());
+        busy = true; bar.Refresh();
+        t.True("hidden by a sync: no time runs", !bar.IsShown && Running() == 0);
+        busy = false; bar.Refresh();
+        t.True("shown again: 30 seconds", bar.IsShown && Running() == 1);
+        waits[^1].Over.SetResult();
+        t.True("time over: gone by itself", !bar.IsShown && Running() == 0);
+        t.True("… but not skipped", settings.SkippedVersion is null);
+
+        bar = New();
+        await bar.StartAsync();
+        t.True("back at the next start", bar.IsShown && checker.Asked == 1);
+        await bar.CheckNowAsync();
+        t.True("asked by hand while it shows: one time runs, from the beginning", bar.IsShown && Running() == 1);
+        bar.IsPointedAt = true;
+        bar.CloseCommand.Execute(null);
+        await bar.CheckNowAsync();
+        t.True("× with the mouse on it, then asked again: leaves by itself too", bar.IsShown && Running() == 1);
+        bar.Stop();
+        t.Equal("Wheelhouse closes: nothing left running", 0, Running());
     }
 }

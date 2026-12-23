@@ -1039,6 +1039,12 @@ public partial class MainWindow : Window
 
     private void OnAboutClick(object sender, RoutedEventArgs e) => ShowAbout();
 
+    /// <summary>The update note doesn't leave while the mouse is on it.</summary>
+    private void OnUpdateNotePointed(object sender, MouseEventArgs e)
+    {
+        if (_vm.Updates is { } updates) updates.IsPointedAt = UpdateNote.IsMouseOver;
+    }
+
     private void ShowShortcuts() => MessageWindow.Inform(this, "Keyboard Shortcuts",
         "Space\tPlay / Pause\n" +
         "Right / Left\tForward / back 10 seconds in the current song\n" +

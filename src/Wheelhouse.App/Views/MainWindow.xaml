@@ -31,7 +31,6 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- ================= Menu bar =================
@@ -942,23 +941,50 @@
                    DragStarted="OnSplitterDragStarted" DragDelta="OnSplitterDragDelta" PreviewMouseLeftButtonDown="OnSplitterMouseDown" />
         </Grid>
 
-        <!-- ================= A newer version is out (Updates/UpdateBarViewModel) ================= -->
-        <Border Grid.Row="3" Background="{DynamicResource ChromeBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="14,4,8,4"
-                DataContext="{Binding Updates}" Visibility="{Binding IsShown, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
-            <DockPanel LastChildFill="True">
-                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Command="{Binding CloseCommand}" Content="✕" Padding="8,4" Margin="6,0,0,0"
-                        Foreground="{DynamicResource TextMuted}" ToolTip="Close" AutomationProperties.Name="Close the update message" />
-                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Command="{Binding SkipCommand}" Content="Skip This Version" />
-                <Button DockPanel.Dock="Right" Style="{StaticResource RaisedButton}" Command="{Binding DownloadCommand}" Content="Download" MinHeight="26" Margin="6,0" />
-                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Command="{Binding WhatsNewCommand}" Content="What's New" />
-                <TextBlock Text="{Binding Text}" FontSize="13" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                           AutomationProperties.LiveSetting="Polite" />
-            </DockPanel>
-        </Border>
-
         <!-- ================= Status bar ================= -->
-        <Border Grid.Row="4" Height="30" Background="{DynamicResource ChromeBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
-            <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <Border Grid.Row="3" Height="30" Background="{DynamicResource ChromeBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <!-- Always in the middle. While the update note shows, a long text is cut shorter to leave it room. -->
+                <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Grid.ColumnSpan" Value="3" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Updates.IsShown}" Value="True">
+                                    <Setter Property="Grid.Column" Value="1" />
+                                    <Setter Property="Grid.ColumnSpan" Value="1" />
+                                    <Setter Property="MaxWidth" Value="300" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <!-- A newer version is out (Updates/UpdateBarViewModel): a quiet note that leaves by itself. -->
+                <DockPanel x:Name="UpdateNote" Grid.Column="2" HorizontalAlignment="Right" Margin="12,0,6,0" Background="Transparent" DataContext="{Binding Updates}"
+                           Visibility="{Binding IsShown, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed, TargetNullValue=Collapsed}"
+                           MouseEnter="OnUpdateNotePointed" MouseLeave="OnUpdateNotePointed">
+                    <DockPanel.Resources>
+                        <Style TargetType="Button" BasedOn="{StaticResource LinkButton}">
+                            <Setter Property="FontSize" Value="12" />
+                            <Setter Property="FontWeight" Value="Normal" />
+                            <Setter Property="Padding" Value="6,2" />
+                            <Setter Property="VerticalAlignment" Value="Center" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+                        </Style>
+                    </DockPanel.Resources>
+                    <Button DockPanel.Dock="Right" Command="{Binding CloseCommand}" Content="✕" FontSize="10" ToolTip="Close" AutomationProperties.Name="Close the update message" />
+                    <Button DockPanel.Dock="Right" Command="{Binding SkipCommand}" Content="Skip" ToolTip="Skip this version" AutomationProperties.Name="Skip This Version" />
+                    <Button DockPanel.Dock="Right" Command="{Binding WhatsNewCommand}" Content="What's New" />
+                    <Button DockPanel.Dock="Right" Command="{Binding DownloadCommand}" Content="Download" Foreground="{DynamicResource AccentBrush}" />
+                    <TextBlock Text="{Binding Text}" FontSize="12" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,4,0" TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding Details}" AutomationProperties.LiveSetting="Polite" />
+                </DockPanel>
+            </Grid>
         </Border>
     </Grid>
 </Window>

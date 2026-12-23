@@ -4,7 +4,7 @@ using Wheelhouse.Presentation.Services;
 namespace Wheelhouse.Presentation.Updates;
 
 /// <summary>
-/// The slim bar "Wheelhouse 0.8.0 is available": asks at most once a week, after the start; What's New and Download open the
+/// The note "Wheelhouse 0.8.0 is available" in the status line: asks at most once a week, after the start, and the note leaves by itself; What's New and Download open the
 /// browser (Wheelhouse never downloads or runs anything itself). UI thread only.
 /// </summary>
 public sealed class UpdateBarViewModel : ObservableObject
@@ -18,7 +18,8 @@ public sealed class UpdateBarViewModel : ObservableObject
     private readonly Func<DateTimeOffset> _now;
     private readonly CancellationTokenSource _stop = new();
     private AppUpdate? _update;
-    private bool _askedByHand, _checking, _isShown;
+    private bool _askedByHand, _checking, _isShown, _isPointedAt;
+    private CancellationTokenSource? _leaving;
 
     /// <param name="isBusy">An iPod sync or CD import is running: the bar waits.</param>
     public UpdateBarViewModel(IUpdateChecker checker, AppSettings settings, Action save, Func<bool> isBusy, IUiServices ui, Version current, Func<DateTimeOffset>? now = null)
@@ -47,6 +48,12 @@ public sealed class UpdateBarViewModel : ObservableObject
     /// <summary>The start of Wheelhouse goes first.</summary>
     public TimeSpan StartDelay { get; init; } = TimeSpan.FromSeconds(10);
 
+    /// <summary>How long the note stays. Like ×, it is back at the next start.</summary>
+    public TimeSpan ShowFor { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>A seam for the tests.</summary>
+    internal Func<TimeSpan, CancellationToken, Task> Wait { get; init; } = Task.Delay;
+
     public RelayCommand WhatsNewCommand { get; }
     public RelayCommand DownloadCommand { get; }
     public RelayCommand SkipCommand { get; }
@@ -58,12 +65,30 @@ public sealed class UpdateBarViewModel : ObservableObject
 
     public bool ChecksWeekly => _settings.CheckForUpdates;
 
-    public string Text => _update is { } u ? $"Wheelhouse {u.Version} is available. You have {_current}." : "";
+    public string Text => _update is { } u ? $"Wheelhouse {u.Version} is available" : "";
+
+    /// <summary>The note's tooltip.</summary>
+    public string Details => $"You have Wheelhouse {_current}.";
+
+    /// <summary>The mouse is on the note: it stays, and its time starts again when the mouse leaves.</summary>
+    public bool IsPointedAt
+    {
+        get => _isPointedAt;
+        set
+        {
+            if (_isPointedAt == value) return;
+            _isPointedAt = value;
+            LeaveLater();
+        }
+    }
 
     public bool IsShown
     {
         get => _isShown;
-        private set => Set(ref _isShown, value);
+        private set
+        {
+            if (Set(ref _isShown, value)) LeaveLater();
+        }
     }
 
     /// <summary>After the start: shows what an earlier check found, or asks if a week has passed. Says nothing when it can't.</summary>
@@ -105,7 +130,31 @@ public sealed class UpdateBarViewModel : ObservableObject
     /// <summary>A sync or CD import began or ended.</summary>
     public void Refresh() => IsShown = _update is not null && (_askedByHand || !_isBusy());
 
-    public void Stop() => _stop.Cancel();
+    public void Stop()
+    {
+        _leaving?.Cancel();
+        _stop.Cancel();
+    }
+
+    /// <summary>Starts the note's time from the beginning; none runs while it is hidden or pointed at.</summary>
+    private void LeaveLater()
+    {
+        _leaving?.Cancel();
+        _leaving = null;
+        if (!_isShown || _isPointedAt) return;
+        _leaving = new CancellationTokenSource();
+        _ = LeaveAsync(_leaving.Token);
+    }
+
+    private async Task LeaveAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Wait(ShowFor, ct);
+            if (!ct.IsCancellationRequested) Show(null);
+        }
+        catch (OperationCanceledException) { }
+    }
 
     private async Task<UpdateResult> AskAsync()
     {
@@ -138,8 +187,11 @@ public sealed class UpdateBarViewModel : ObservableObject
 
     private void Show(AppUpdate? update, bool byHand = false)
     {
+        var wasShown = _isShown;
         (_update, _askedByHand) = (update, byHand);
+        if (update is null) _isPointedAt = false;   // a hidden note gets no "mouse left"
         OnPropertyChanged(nameof(Text));
         Refresh();
+        if (wasShown && _isShown) LeaveLater();   // asked again: its time starts again
     }
 }
