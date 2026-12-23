@@ -1072,7 +1072,7 @@ public partial class MainWindow : Window
 
     private void ShowAbout()
     {
-        var about = new AboutWindow { Owner = this };
+        var about = new AboutWindow(new Services.WpfUiServices(Dispatcher).OpenWebPage) { Owner = this };
 #if DEBUG
         if (App.PracticeOpen == "about") Practice.ShotHook.Start(about);
 #endif

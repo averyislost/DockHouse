@@ -91,6 +91,13 @@
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Foreground" Value="{DynamicResource AboutSmallPrint}" />
         </Style>
+        <Style TargetType="Hyperlink">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="ToolTip" Value="{Binding NavigateUri, RelativeSource={RelativeSource Self}}" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource AboutTitle}" /></Trigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
     <StackPanel Width="520">
         <Canvas Height="192">
@@ -111,6 +118,8 @@
         <TextBlock Text="Your library and settings are stored in:" Style="{StaticResource Line}" Margin="24,16,24,0" />
         <TextBlock x:Name="FolderText" Style="{StaticResource Line}" Margin="24,2,24,0" Foreground="{DynamicResource AboutText}" />
         <TextBlock Text="Built with TagLib# (tag reading) and NAudio (playback)." Style="{StaticResource Line}" Margin="24,12,24,0" />
+        <!-- MusicBrainz asks for this credit (its wording is ours). -->
+        <TextBlock Style="{StaticResource Line}" Margin="24,4,24,0"><Run Text="Album and artist information from " /><Hyperlink NavigateUri="https://musicbrainz.org" RequestNavigate="OnLink">MusicBrainz</Hyperlink><Run Text=". " /><Hyperlink NavigateUri="https://metabrainz.org/donate" RequestNavigate="OnLink">Support them</Hyperlink><Run Text="." /></TextBlock>
         <!-- The licence line matches NOTICE.md: Wheelhouse is GPL, so not "All rights reserved". -->
         <TextBlock Text="© 2026 averyislost. Free software under the GNU GPL, version 3 or later, with no warranty."
                    Style="{StaticResource Line}" Margin="24,4,24,0" />
