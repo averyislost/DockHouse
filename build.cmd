@@ -12,7 +12,7 @@ echo.
 rem --- 1. Is the .NET SDK installed? -------------------------------------------
 where dotnet >nul 2>nul
 if errorlevel 1 goto :nosdk
-dotnet --list-sdks 2>nul | findstr /r "^[89]\. ^1[0-9]\." >nul
+dotnet --list-sdks 2>nul | findstr /r "^[1-9][0-9]\." >nul
 if errorlevel 1 goto :nosdk
 
 rem --- 2. Wheelhouse must be closed so its files can be replaced -------------
@@ -57,14 +57,14 @@ timeout /t 3 >nul
 exit /b 0
 
 :nosdk
-echo  The .NET 8 SDK isn't installed yet. It's free from Microsoft.
+echo  The .NET 10 SDK isn't installed yet. It's free from Microsoft.
 echo.
-echo  1. On the page that opens, under ".NET 8.0", find "SDK" and download
+echo  1. On the page that opens, under ".NET 10.0", find "SDK" and download
 echo     the Windows x64 installer.
 echo  2. Run the installer (just click through).
 echo  3. Double-click build.cmd again.
 echo.
-start "" "https://dotnet.microsoft.com/download/dotnet/8.0"
+start "" "https://dotnet.microsoft.com/download/dotnet/10.0"
 pause
 exit /b 1
 

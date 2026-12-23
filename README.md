@@ -26,7 +26,7 @@ Wheelhouse backs up the iPod's song list before every sync. That backup holds no
 
 You need 64-bit Windows 10 (version 1809) or later.
 
-1. Install the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (free, from Microsoft; choose Windows x64). You don't need Visual Studio.
+1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (free, from Microsoft; choose Windows x64). You don't need Visual Studio.
 2. Download this project (**Code ▸ Download ZIP**) and unzip it somewhere permanent.
 3. Double-click `build.cmd`. It downloads a few packages, builds the app, adds a desktop shortcut and starts Wheelhouse.
 

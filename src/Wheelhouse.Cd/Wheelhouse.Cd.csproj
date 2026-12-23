@@ -2,7 +2,7 @@
   <!-- Audio CD reading and checking: TOC, disc ids, careful reading, CUETools Database checksums, file names.
        Pure logic plus one Windows drive class (Windows/) behind ICdDrive; Windows-only at run time, like Playback. -->
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <!-- For LibraryImport (source-generated P/Invoke). -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
