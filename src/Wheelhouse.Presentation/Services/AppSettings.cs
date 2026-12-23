@@ -126,6 +126,17 @@ public sealed class AppSettings
     /// <summary>Delete old iPod backups after a sync (IpodBackupStore.ToCleanUp); null = not asked yet.</summary>
     public bool? IpodBackupCleanup { get; set; }
 
+    // Update message (see Updates/UpdateBarViewModel). Older settings files don't have them.
+    /// <summary>Help ▸ Check for Updates Every Week.</summary>
+    public bool CheckForUpdates { get; set; } = true;
+    /// <summary>When GitHub last answered; null = never.</summary>
+    public DateTimeOffset? LastUpdateCheck { get; set; }
+    /// <summary>"Skip This Version", e.g. "0.8.0".</summary>
+    public string? SkippedVersion { get; set; }
+    /// <summary>The newer version the last check found, so the message is there again at the next start without asking GitHub.</summary>
+    public string? FoundVersion { get; set; }
+    public string? FoundDownload { get; set; }
+
     /// <summary>Where songs copied from an iPod go (see Sync/IpodImportSettings); null = the first watched music folder.</summary>
     public string? IpodImportFolder { get; set; }
     /// <summary>The folders inside it; null = Artist\Album.</summary>

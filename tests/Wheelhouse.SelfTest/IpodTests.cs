@@ -167,6 +167,7 @@ public static class IpodTests
         DragColumnsTaskbarTests.Run(t);   // UI polish group C: drag and drop, song list columns, taskbar
         AccentTests.Run(t);               // accent colours (View ▸ Accent Colour) and the palette's contrast
         DisplayColourTests.Run(t);        // the Now Playing display's colours (View ▸ Display Colour)
+        UpdateTests.RunAsync(t).GetAwaiter().GetResult();   // the weekly update message
         IpodModelTests.Run(t);
         IpodModelWriteTests.Run(t);
         IpodModelSaveTests.Run(t);
