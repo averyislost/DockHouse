@@ -24,6 +24,13 @@ public static class Motion
         shift.BeginAnimation(TranslateTransform.XProperty, Ease(distance, 0, ms));
     }
 
+    /// <summary>Sets a value for good and, if <paramref name="move"/>, plays from where it is now to there.</summary>
+    public static void Glide(DependencyObject target, DependencyProperty property, double from, double to, double ms, bool move)
+    {
+        target.SetValue(property, to);
+        ((IAnimatable)target).BeginAnimation(property, move ? Ease(from, to, ms) : null);
+    }
+
     private static DoubleAnimation Ease(double from, double to, double ms) => new(from, to, TimeSpan.FromMilliseconds(ms))
     {
         EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },

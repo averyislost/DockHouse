@@ -156,6 +156,7 @@ public static class IpodTests
         FinishingTouchesTests.Run(t);   // the list fits the window, the counts agree, empty lists, missing covers
         SmoothScrollingTests.Run(t);
         ToolbarLayoutTests.Run(t);
+        VolumeLevelTests.Run(t);
         MediaControlsTests.Run(t);    // Windows' media controls: the song, the buttons, the position
         MiniPlayerTests.Run(t);       // the mini player: where it opens, its keys, the switch
         PlaybackPolishTests.Run(t);   // UI polish group A: volume levelling, remembered queue, sleep timer
