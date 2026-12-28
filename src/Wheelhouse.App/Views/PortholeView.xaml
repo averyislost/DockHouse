@@ -9,7 +9,7 @@
         <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
     </UserControl.Resources>
     <Grid>
-        <c:PortholeScene Player="{Binding Player}" IsPlaying="{Binding IsPlaying}" />
+        <c:PortholeScene x:Name="Scene" Player="{Binding Player}" IsPlaying="{Binding IsPlaying}" />
         <Grid x:Name="Song" HorizontalAlignment="Left" VerticalAlignment="Bottom" IsHitTestVisible="False">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />

@@ -20,7 +20,7 @@ public static class PortholeTests
         Scene(t);
         Sea(t);
         Drops(t);
-        SceneColours(t);
+        Skies(t);
         Setting(t);
         OneThread.Run(() => OpenAndClose(t));
     }
@@ -89,8 +89,9 @@ public static class PortholeTests
             string In(string key) => string.Join(" ", Regex.Matches(Regex.Match(text, $"x:Key=\"{key}\".*?</LinearGradientBrush>", RegexOptions.Singleline).Value, "Color=\"(#[0-9A-F]+)\"").Select(m => m.Groups[1].Value));
             t.Equal($"colours: {theme}.xaml has Blue's", $"{blue.GlassTop} {blue.GlassBottom} {blue.BarTop} {blue.BarBottom}", $"{In("PortholeGlass")} {In("PortholeBars")}");
             string One(string key) => Regex.Match(text, $"x:Key=\"{key}\" Color=\"(#[0-9A-F]+)\"").Groups[1].Value;
-            t.Equal($"colours: {theme}.xaml has Blue's sea", string.Join(" ", [blue.SkyTop, blue.SkyMiddle, blue.SkyBottom, .. blue.Waves, blue.Crest, blue.Moon, blue.WaterDark]),
-                string.Join(" ", [In("PortholeSky"), .. Enumerable.Range(1, 5).Select(i => One("PortholeWave" + i)), One("PortholeCrest"), One("PortholeMoon"), One("PortholeWaterEdge")]));
+            var night = PortholeSky.At(0);
+            t.Equal($"colours: {theme}.xaml has the night's crest and water for full screen's controls", $"{night.Crest} {night.Waves[4]}", $"{One("PortholeCrest")} {One("PortholeWaterEdge")}");
+            t.True($"colours: {theme}.xaml has no other colours of the sea", !Regex.IsMatch(text, "x:Key=\"Porthole(Sky|Wave|Moon|Glow|Water\")"));
         }
     }
 
@@ -191,15 +192,31 @@ public static class PortholeTests
         t.True("drops: another size gets its own", quiet.Beads.Count > 14 && quiet.Beads.All(b => Math.Abs(b.X) <= 300));
     }
 
-    private static void SceneColours(Check t)
+    private static void Skies(Check t)
     {
-        foreach (var accent in AccentPalette.Names)
+        string Look(double hour) { var s = PortholeSky.At(hour); return string.Join(" ", [s.Top, s.Middle, s.Bottom, .. s.Waves, s.Crest]); }
+        t.Equal("skies: dawn", "#34457C #B08CB0 #FFD0A6 #82ABBD #4B82A0 #2C5F80 #1A405B #0D2538 #F3E6DA", Look(7));
+        t.Equal("skies: day", "#3F8AD8 #8CC2EE #DFF0FA #6BBBD6 #3493BC #1D709B #134F75 #0B304A #E4F5FC", Look(13));
+        t.Equal("skies: dusk", "#2B2A60 #A64B72 #FF9354 #5F88A0 #386786 #224A69 #15334C #0B1E30 #FFD9BC", Look(19));
+        t.Equal("skies: night", "#14304F #0D2038 #081422 #296A8A #1B4F6C #123952 #0C273B #081827 #BFDFEC", Look(23));
+        t.True("skies: the same from 8 to 18 and from 20 to 6", Look(8) == Look(18) && Look(20) == Look(5.99) && Look(0) == Look(24));
+
+        var minutes = Enumerable.Range(0, 1441).Select(m => PortholeSky.At(m / 60.0)).ToList();
+        t.True("skies: the waves can be told apart at every minute", minutes.All(s => s.Waves.Zip(s.Waves.Skip(1)).All(p => AccentPalette.Contrast(p.First, p.Second) > 1.1)));
+        t.True("skies: title and artist read at every minute", minutes.All(s => AccentPalette.Contrast("#FFFFFF", s.Waves[3]) >= 7 && AccentPalette.Contrast(s.Crest, s.Waves[3]) >= 4.5));
+        static int Step(string a, string b)
         {
-            var c = PortholeColors.For(accent);
-            t.True($"colours: {accent} waves can be told apart, darker to the front", c.Waves.Zip(c.Waves.Skip(1)).All(p => AccentPalette.Contrast(p.First, p.Second) > 1.1 && AccentPalette.Contrast(p.First, "#000000") > AccentPalette.Contrast(p.Second, "#000000")),
-                string.Join(" ", c.Waves.Zip(c.Waves.Skip(1)).Select(p => AccentPalette.Contrast(p.First, p.Second).ToString("0.00"))));
-            t.True($"colours: {accent} title and artist read on the front waves", AccentPalette.Contrast("#FFFFFF", c.Wave4) >= 7 && AccentPalette.Contrast(c.Crest, c.Wave4) >= 4.5);
+            var (x, y) = (AccentPalette.Parse(a), AccentPalette.Parse(b));
+            return Math.Max(Math.Abs(x.R - y.R), Math.Max(Math.Abs(x.G - y.G), Math.Abs(x.B - y.B)));
         }
+        var pairs = minutes.Zip(minutes.Skip(1)).ToList();
+        t.True("skies: no colour jumps from one minute to the next", pairs.All(p => new[] { Step(p.First.Top, p.Second.Top), Step(p.First.Middle, p.Second.Middle), Step(p.First.Bottom, p.Second.Bottom), Step(p.First.Crest, p.Second.Crest) }
+            .Concat(p.First.Waves.Zip(p.Second.Waves, Step)).Max() <= 8));
+        t.True("skies: sun and moon never jump while they show", pairs.All(p => p.First.Shown == 0 || p.Second.Shown == 0 || Math.Abs(p.First.X - p.Second.X) < 3 && Math.Abs(p.First.Y - p.Second.Y) < 3));
+        t.True("skies: the sun goes from left to right, highest at one", PortholeSky.At(8).X < PortholeSky.At(13).X && PortholeSky.At(13).X < PortholeSky.At(18).X && minutes.MinBy(s => s.Y)!.Y == PortholeSky.At(13).Y);
+        t.True("skies: sun and moon change places unseen", PortholeSky.At(6).Shown == 0 && PortholeSky.At(20).Shown == 0 && PortholeSky.At(7).Shown == 1 && PortholeSky.At(1).Shown == 1);
+        t.True("skies: stars at night, none by day", PortholeSky.At(0).Stars == 1 && PortholeSky.At(12).Stars == 0);
+        t.True("skies: an odd clock does no harm", PortholeSky.At(double.NaN).Dark == 1 && Look(-1) == Look(23) && Look(37) == Look(13));
     }
 
     private static MainViewModel View(string folder)

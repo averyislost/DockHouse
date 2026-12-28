@@ -13,6 +13,8 @@ public partial class PortholeView : UserControl
     {
         InitializeComponent();
         SizeChanged += (_, _) => Arrange();
+        Scene.SkyChanged += TakeSkyColours;
+        TakeSkyColours();
     }
 
     /// <summary>Room at the song's right for something else (full screen's controls).</summary>
@@ -24,6 +26,13 @@ public partial class PortholeView : UserControl
             _keepFree = value;
             Arrange();
         }
+    }
+
+    /// <summary>The artist's name and the plate under the cover, over the theme's colours.</summary>
+    private void TakeSkyColours()
+    {
+        Resources["PortholeCrest"] = Scene.Crest;
+        Resources["PortholeWaterEdge"] = Scene.WaterEdge;
     }
 
     private void Arrange()
