@@ -65,6 +65,9 @@ public sealed class AppSettings
     /// <summary>The song list's columns: order, shown or not, widths (one layout for every list; see
     /// <see cref="SongColumns"/>). Null = the usual layout; older settings files don't have it.</summary>
     public List<SongColumnSetting>? SongListColumns { get; set; }
+    /// <summary>The song list's text columns grow and shrink with the window, until a column is resized by hand
+    /// (<see cref="SongColumns.Fit"/>). Older settings files don't have it: on.</summary>
+    public bool SongListFitsWindow { get; set; } = true;
 
     // Playback (see PlaybackSettingsViewModel)
     /// <summary>Output device id; null = the Windows default device.</summary>

@@ -28,6 +28,8 @@ public sealed partial class MainViewModel
         ? (_library.Count == 0 ? "Add your music to get started" : "Double-click a song to play it")
         : NowPlayingDisplay.Line(_nowPlaying, _settings.NowPlayingLine);
     /// <summary>Null for a CD's song, see <see cref="NowArtworkPicture"/>.</summary>
+    /// <summary>Whose initials stand in for a missing cover: the album, or the song when it has none.</summary>
+    public string NowCoverTitle => _nowPlaying is not { } song ? "" : string.IsNullOrWhiteSpace(song.AlbumOrBook) ? song.DisplayTitle : song.AlbumOrBook;
     public string? NowArtworkPath => CdTracks.IsCd(NowPlayingId) ? null : _nowPlaying?.Path;
 
     /// <summary>Format shown in place of the visualizer, e.g. "FLAC".</summary>
@@ -65,9 +67,14 @@ public sealed partial class MainViewModel
         get => _isPlaying;
         private set
         {
-            if (Set(ref _isPlaying, value)) OnPropertyChanged(nameof(PlayPauseLabel));
+            if (!Set(ref _isPlaying, value)) return;
+            OnPropertyChanged(nameof(PlayPauseLabel));
+            OnPropertyChanged(nameof(SongBarsMove));
         }
     }
+
+    /// <summary>The small bars beside the playing song follow the music; not behind the big porthole, where nobody sees them.</summary>
+    public bool SongBarsMove => _isPlaying && !IsPortholeOpen;
 
     public string PlayPauseLabel => _isPlaying ? "Pause" : "Play";
 
@@ -511,6 +518,7 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(PortholeTitle));
         OnPropertyChanged(nameof(PortholeArtist));
         OnPropertyChanged(nameof(NowFormatDetail));
+        OnPropertyChanged(nameof(NowCoverTitle));
         OnPropertyChanged(nameof(NowArtworkPath));
         OnPropertyChanged(nameof(NowArtworkPicture));
     }

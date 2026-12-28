@@ -407,18 +407,69 @@
                 </StackPanel>
 
                     <!-- What the next sync does ("Next sync: …" / "Everything is up to date.") and what the last one did ("Last sync: …"). -->
-                    <StackPanel Grid.Column="1" Width="360" Margin="24,2,0,0">
-                        <!-- What the next sync does, in one line; Sync… opens the whole Sync Overview. One line always, so a new preview never
-                             moves the page. While the iPod is read (and matched with the library) it says that instead. -->
+                    <Border Grid.Column="1" Width="360" Margin="24,0,0,0" VerticalAlignment="Top">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                            <Style.Triggers>
+                                <!-- Nothing to say (a notice says what went wrong): no empty card. -->
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding PreviewSummary}" Value="{x:Null}" />
+                                        <Condition Binding="{Binding IsLoading}" Value="False" />
+                                        <Condition Binding="{Binding ShowsResult}" Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel>
+                        <!-- What the next sync does, a line for each kind of change; Sync… opens the whole Sync Overview. The lines stay while a
+                             new preview is worked out. While the iPod is read (and matched with the library) it says that instead. -->
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock DockPanel.Dock="Right" Text="Updating…" Style="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center">
+                                <TextBlock.Visibility>
+                                    <Binding Path="IsPlanning" Converter="{StaticResource BoolToVis}" />
+                                </TextBlock.Visibility>
+                            </TextBlock>
+                            <TextBlock Text="Next sync" Style="{StaticResource PageTitle}" Margin="0" />
+                        </DockPanel>
                         <Grid>
-                            <TextBlock Text="{Binding PreviewSummary}" FontWeight="SemiBold" TextWrapping="Wrap" MinHeight="18"
-                                       Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}" />
+                            <StackPanel Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}">
+                                <ItemsControl ItemsSource="{Binding NextSyncLines}" Focusable="False">
+                                    <ItemsControl.Style>
+                                        <Style TargetType="ItemsControl">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsPlanning}" Value="True"><Setter Property="Opacity" Value="0.5" /></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ItemsControl.Style>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,3">
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
+                                                <TextBlock Text="{Binding Label}" Style="{StaticResource Muted}" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="{Binding PreviewSummary}" TextWrapping="Wrap" MinHeight="18">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding NextSyncLines.Count}" Value="0"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
                             <TextBlock Text="{Binding LoadingText}" Style="{StaticResource Muted}" MinHeight="18"
                                        Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}" />
                         </Grid>
-                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ResultBlock}" Margin="0,8,0,0" Focusable="False">
-                            <ContentControl.Style>
-                                <Style TargetType="ContentControl">
+                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Margin="0,10,0,0" Padding="0,10,0,0">
+                            <Border.Style>
+                                <Style TargetType="Border">
                                     <Setter Property="Visibility" Value="Collapsed" />
                                     <Style.Triggers>
                                         <MultiDataTrigger>
@@ -430,9 +481,11 @@
                                         </MultiDataTrigger>
                                     </Style.Triggers>
                                 </Style>
-                            </ContentControl.Style>
-                        </ContentControl>
+                            </Border.Style>
+                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ResultBlock}" Focusable="False" />
+                        </Border>
                     </StackPanel>
+                    </Border>
                 </Grid>
 
                 <!-- ================= Picker ================= -->

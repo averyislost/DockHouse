@@ -78,6 +78,7 @@ public sealed partial class MainViewModel
             RaiseSpot();
             // The songs behind it can't be seen, so the menus and keys leave them alone.
             OnPropertyChanged(nameof(ShowsSongs));
+            OnPropertyChanged(nameof(SongBarsMove));
             OnPropertyChanged(nameof(CanEditSelection));
             GetInfoCommand.RaiseCanExecuteChanged();
         }

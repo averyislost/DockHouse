@@ -319,6 +319,7 @@ public sealed class CoverFlowView : FrameworkElement
     /// <summary>One cover: artwork (or initials), a dimming layer for tilted covers, and a reflection.</summary>
     private sealed class CoverVisual : Grid
     {
+        private static readonly Brush Loading = new SolidColorBrush(Color.FromRgb(0x24, 0x28, 0x2E));
         private readonly Border _frame;
         private readonly Border _shade;
         private readonly Border _reflection;
@@ -333,7 +334,7 @@ public sealed class CoverFlowView : FrameworkElement
 
             var placeholder = new Border
             {
-                Background = PlaceholderBrush(album?.Title ?? ""),
+                Background = CoverInitials.BackFor(album?.Title),
                 Child = new TextBlock
                 {
                     Text = album?.Initials ?? "♪",
@@ -345,7 +346,9 @@ public sealed class CoverFlowView : FrameworkElement
                 },
             };
             var art = new ArtworkImage { DecodeSize = 300, TrackPath = album?.ArtworkPath };
-            var content = new Grid();
+            // Only for an album without a cover: while one loads the place is plain dark, so the colours don't flash by.
+            placeholder.SetBinding(VisibilityProperty, new System.Windows.Data.Binding(nameof(ArtworkImage.IsMissing)) { Source = art, Converter = new Converters.BoolToVisibilityConverter() });
+            var content = new Grid { Background = Loading };
             content.Children.Add(placeholder);
             content.Children.Add(art);
 
@@ -402,22 +405,6 @@ public sealed class CoverFlowView : FrameworkElement
             _reflection.Height = size * 0.42;
             _reflection.Margin = new Thickness(0, size + 4, 0, 0);
             if (_reflection.Background is VisualBrush vb) vb.Transform = new ScaleTransform(1, -1, 0, size * 0.21);
-        }
-
-        private static Brush PlaceholderBrush(string title)
-        {
-            // A calm color per album so missing artwork still looks deliberate.
-            Color[] palette =
-            {
-                Color.FromRgb(0x3C, 0x3A, 0x33), Color.FromRgb(0x2F, 0x5D, 0x73), Color.FromRgb(0x8A, 0x5A, 0x2B),
-                Color.FromRgb(0x4B, 0x3F, 0x6B), Color.FromRgb(0x2E, 0x5E, 0x4E), Color.FromRgb(0x6B, 0x2F, 0x34),
-                Color.FromRgb(0x44, 0x4F, 0x5E), Color.FromRgb(0x7A, 0x62, 0x2E),
-            };
-            var hash = 0;
-            foreach (var ch in title) hash = hash * 31 + ch;
-            var brush = new SolidColorBrush(palette[Math.Abs(hash % palette.Length)]);
-            brush.Freeze();
-            return brush;
         }
     }
 }

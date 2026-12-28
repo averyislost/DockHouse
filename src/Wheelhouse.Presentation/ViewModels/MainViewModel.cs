@@ -106,6 +106,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(ShowCoverFlow));
             OnPropertyChanged(nameof(ShowBrowser));
             OnPropertyChanged(nameof(SourceTitle));
+            EmptyList = null;   // the new page says what it has when it knows
             OnSelectedSourceChangedForDevices(value);
             OnSelectedSourceChangedForViews();
             Refresh();
@@ -269,6 +270,24 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     public bool IsListEmpty => _tracks.Count == 0;
+
+    private EmptyList? _emptyList;
+    /// <summary>What stands in place of a list with no songs; null when there are some. Set with the list, so it never shows
+    /// while one is still being worked out.</summary>
+    public EmptyList? EmptyList { get => _emptyList; private set => Set(ref _emptyList, value); }
+
+    private void SetEmptyList(SourceKind source, string search, int songs) =>
+        EmptyList = songs > 0 || _library.Count == 0 ? null : EmptyList.For(source, search);
+
+    private void DoEmptyListAction()
+    {
+        switch (EmptyList?.Action)
+        {
+            case EmptyListAction.ClearSearch: SearchText = ""; break;
+            case EmptyListAction.EditRules: EditSmartPlaylistCommand.Execute(null); break;
+            case EmptyListAction.AddFolder: AddMusicFolderCommand.Execute(null); break;
+        }
+    }
 
     public bool IsLibraryEmpty => _library.Count == 0;
 
@@ -469,6 +488,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var opening = _openingView;
         _openingView = false;
         RaiseLibraryEmptyChanged();
+        SetEmptyList(source.Kind, search, result.Tracks.Count);
         if (result.Albums is not null)
         {
             Albums = result.Albums.Select(a => new AlbumViewModel(a)).ToList();
@@ -490,8 +510,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             {
                 _suppressBrowserRefresh = true;
                 GenreColumn = WithAll(cols.Genres, "Genres");
-                ArtistColumn = WithAll(cols.Artists, "Artists");
-                AlbumColumn = WithAll(cols.Albums, "Albums");
+                ArtistColumn = WithAll(cols.Artists, "Artists", cols.ArtistCount);
+                AlbumColumn = WithAll(cols.Albums, "Albums", cols.AlbumCount);
                 SelectedGenre = Match(GenreColumn, genre);
                 SelectedArtist = Match(ArtistColumn, artist);
                 SelectedAlbumItem = Match(AlbumColumn, album);
@@ -509,9 +529,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private static IReadOnlyList<BrowserItem> WithAll(IReadOnlyList<string> values, string noun)
+    private static IReadOnlyList<BrowserItem> WithAll(IReadOnlyList<string> values, string noun, int? count = null)
     {
-        var list = new List<BrowserItem>(values.Count + 1) { new($"All ({values.Count:N0} {noun})", null) };
+        var list = new List<BrowserItem>(values.Count + 1) { new($"All ({count ?? values.Count:N0} {noun})", null) };
         list.AddRange(values.Select(v => new BrowserItem(v, v)));
         return list;
     }

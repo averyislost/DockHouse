@@ -57,6 +57,7 @@ public static class IpodPagePreviewTests
         t.True("preview: Add lists the 3 new songs", add is { Tickable: 3, Ticked: true, Title: "Add 3 songs" }
             && add.Leaves().All(l => l is { Ticked: true, Tickable: 1, SizeText.Length: > 0 }), add?.Title);
         t.Equal("preview: the summary says it in one line", "Next sync: add 3, change 5 playlists", page.PreviewSummary);
+        t.Equal("preview: … and the card in a line for each change", "Add 3|Change playlists 5|Plays and ratings 4", string.Join("|", page.NextSyncLines.Select(l => $"{l.Label} {l.Count}")));
         t.True("preview: Review lists the 6 iPod songs not in the library", review is { Tickable: 0 } && review.Leaves().Count() == 6);
         var input = spy.LastInput;
         var expected = IpodCapacity.From(input.Ipod.CapacityBytes, input.Ipod.FreeBytes, IpodCapacity.MusicBytes(input.Ipod.Database), page.Plan);

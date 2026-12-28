@@ -178,7 +178,7 @@ public sealed partial class MainViewModel
     {
         static bool Same(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
         var matching = LibraryQuery.Search(tracks, search)
-            .Where(t => (genre is null || Same(t.Genre, genre)) && (artist is null || Same(t.EffectiveAlbumArtist, artist))
+            .Where(t => (genre is null || Same(GenreText.First(t.Genre), genre)) && (artist is null || Same(t.EffectiveAlbumArtist, artist))
                         && (album is null || Same(t.Album, album)));
         return LibraryQuery.Albums(matching).SelectMany(a => a.Tracks).ToList();
     }

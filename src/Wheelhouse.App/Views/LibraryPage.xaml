@@ -19,23 +19,31 @@
         <DataTemplate DataType="{x:Type lib:LibraryTile}">
             <StackPanel x:Name="Tile" Background="Transparent" Cursor="Hand" AutomationProperties.Name="{Binding Title}">
                 <Grid x:Name="Picture" Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}}">
-                    <Border x:Name="Back" Background="{DynamicResource PanelBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
-                        <TextBlock Text="{Binding Initials}" FontSize="34" FontWeight="SemiBold" Foreground="{DynamicResource TextSubtle}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    <Border x:Name="Back" Background="{DynamicResource PanelBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" />
+                    <c:CoverInitials Title="{Binding Title}" Round="{Binding IsRound}" Visibility="{Binding IsMissing, ElementName=Cover, Converter={StaticResource BoolToVis}}" />
                     <c:CoverMosaic x:Name="Cover" Covers="{Binding Covers}" Photo="{Binding Photo}" Wanted="{Binding CoversWanted}" Round="{Binding IsRound}" />
                     <Border x:Name="Ring" BorderThickness="3" BorderBrush="Transparent" CornerRadius="8" Margin="-4" />
+                    <!-- Shown while the mouse is on the tile. Never has the keyboard: there, Play is in the tile's menu. -->
+                    <Button x:Name="PlayButton" Style="{StaticResource AccentRoundButton}" Width="40" Height="40" Margin="8" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                            Focusable="False" Visibility="Collapsed" Click="OnPlayTile" IsVisibleChanged="OnPlayButtonShown"
+                            ToolTip="Play" AutomationProperties.Name="{Binding Title, StringFormat='Play {0}'}">
+                        <Path Data="{StaticResource IconPlay}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="14" Height="14" Stretch="Uniform" Margin="2,0,0,0" />
+                    </Button>
                 </Grid>
                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,8,0,0" ToolTip="{Binding Title}" />
                 <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{DynamicResource TextMuted}" TextTrimming="CharacterEllipsis" />
             </StackPanel>
             <DataTemplate.Triggers>
-                <Trigger SourceName="Tile" Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource BorderStrong}" /></Trigger>
+                <Trigger SourceName="Tile" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource BorderStrong}" />
+                    <Setter TargetName="PlayButton" Property="Visibility" Value="Visible" />
+                </Trigger>
                 <DataTrigger Binding="{Binding IsCursor}" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource BorderStrong}" /></DataTrigger>
                 <DataTrigger Binding="{Binding IsOpen}" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></DataTrigger>
                 <DataTrigger Binding="{Binding IsRound}" Value="True">
                     <Setter TargetName="Back" Property="CornerRadius" Value="999" />
                     <Setter TargetName="Ring" Property="CornerRadius" Value="999" />
+                    <Setter TargetName="PlayButton" Property="Margin" Value="4" />
                     <Setter Property="TextBlock.TextAlignment" Value="Center" />
                 </DataTrigger>
             </DataTemplate.Triggers>
@@ -76,7 +84,8 @@
                             <ColumnDefinition Width="24" /><ColumnDefinition Width="32" /><ColumnDefinition Width="*" />
                             <ColumnDefinition Width="64" /><ColumnDefinition Width="96" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="Mark" Text="&#xE767;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource NowPlayingBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        <c:PlayingBars x:Name="Mark" BarBrush="{DynamicResource NowPlayingBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Player="{Binding DataContext.Player, RelativeSource={RelativeSource AncestorType=Window}}" IsPlaying="{Binding DataContext.SongBarsMove, RelativeSource={RelativeSource AncestorType=Window}}"
                                    Visibility="{Binding Song.IsNowPlaying, Converter={StaticResource BoolToVis}}" />
                         <TextBlock x:Name="Number" Grid.Column="1" Text="{Binding Song.TrackNumber}" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" />
                         <TextBlock Grid.Column="2" Text="{Binding Song.Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -103,7 +112,7 @@
                     </MultiDataTrigger.Conditions>
                     <Setter TargetName="Line" Property="Background" Value="{DynamicResource SelectionActive}" />
                     <Setter TargetName="Line" Property="TextElement.Foreground" Value="{DynamicResource SelectionActiveText}" />
-                    <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource SelectionActiveText}" />
+                    <Setter TargetName="Mark" Property="BarBrush" Value="{DynamicResource SelectionActiveText}" />
                     <Setter TargetName="Number" Property="Foreground" Value="{DynamicResource SelectionActiveMuted}" />
                     <Setter TargetName="Time" Property="Foreground" Value="{DynamicResource SelectionActiveMuted}" />
                     <Setter TargetName="Stars" Property="StarBrush" Value="{DynamicResource SelectionActiveStar}" />
@@ -132,6 +141,6 @@
             <c:RowsPanel x:Name="Rows" />
         </ScrollViewer>
         <TextBlock Grid.Row="1" Text="{Binding EmptyText}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420" Foreground="{DynamicResource TextMuted}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
-                   IsHitTestVisible="False" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" />
+                   IsHitTestVisible="False" Visibility="{Binding ShowsEmptyText, Converter={StaticResource BoolToVis}}" />
     </Grid>
 </UserControl>

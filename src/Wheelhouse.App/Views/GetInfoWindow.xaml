@@ -87,7 +87,8 @@
             <Border Width="64" Height="64" CornerRadius="4" ClipToBounds="True" Background="{DynamicResource BorderBrush}">
                 <Grid>
                     <TextBlock Text="♪" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextSubtle}" />
-                    <c:ArtworkImage TrackPath="{Binding ArtworkPath}" DecodeSize="128" />
+                    <c:CoverInitials Title="{Binding CoverTitle}" Radius="4" Visibility="{Binding IsMissing, ElementName=InfoCover, Converter={StaticResource BoolToVis}}" />
+                    <c:ArtworkImage x:Name="InfoCover" TrackPath="{Binding ArtworkPath}" DecodeSize="128" />
                 </Grid>
             </Border>
             <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">

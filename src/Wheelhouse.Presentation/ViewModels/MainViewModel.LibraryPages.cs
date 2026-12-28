@@ -134,7 +134,11 @@ public sealed partial class MainViewModel
         }
         if (version != _refreshVersion) return;   // a newer refresh is on its way
         RaiseLibraryEmptyChanged();
-        page.Show(data);
+        var searched = search.Trim().Length > 0;
+        page.Show(data, searched);
+        // Audiobooks says itself how books get there.
+        if (page.Kind == LibraryPageKind.Audiobooks && !searched) EmptyList = null;
+        else SetEmptyList(_selectedSource!.Kind, search, data.Tiles.Count);
         if (_artistToOpen is { } artist)
         {
             _artistToOpen = null;

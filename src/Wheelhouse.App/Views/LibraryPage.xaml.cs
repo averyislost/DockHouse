@@ -71,12 +71,30 @@ public partial class LibraryPage : UserControl
     private static DependencyObject? ParentOf(DependencyObject node) =>
         node is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
 
+    /// <summary>On a tile's Play button: a press there only plays, so it neither opens the tile nor starts a drag.</summary>
+    private bool IsOnPlayButton(object? source)
+    {
+        for (var node = source as DependencyObject; node is not null && !ReferenceEquals(node, Rows); node = ParentOf(node))
+            if (node is Button) return true;
+        return false;
+    }
+
+    private void OnPlayTile(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: LibraryTile tile }) _page?.PlayTile(tile);
+    }
+
+    private void OnPlayButtonShown(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true) Motion.FadeIn((UIElement)sender, ms: 100);
+    }
+
     private void OnPress(object sender, MouseButtonEventArgs e)
     {
         Focus();
         _pressed = null;
         _clickOnRelease = false;
-        if (_page is null || Hit(e.OriginalSource) is not { } hit) return;
+        if (_page is null || IsOnPlayButton(e.OriginalSource) || Hit(e.OriginalSource) is not { } hit) return;
         _pressPoint = e.GetPosition(this);
         _pressed = hit;
         if (hit is not SongRow song) return;

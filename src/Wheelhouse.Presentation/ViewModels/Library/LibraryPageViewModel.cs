@@ -25,6 +25,7 @@ public sealed class LibraryPageViewModel : ObservableObject
     private LibraryTile? _open, _openAlbum, _cursorTile;
     private SongRow? _cursorSong;
     private string _status = "";
+    private bool _searched;
     private long _selectFrom;
     private int _column;
     private double _width = 1000;
@@ -51,9 +52,9 @@ public sealed class LibraryPageViewModel : ObservableObject
     /// <summary>The album whose songs are listed, if any.</summary>
     public LibraryTile? OpenAlbum => _open?.Album is not null ? _open : _openAlbum;
     public bool IsEmpty => Tiles.Count == 0;
-    public string EmptyText => Kind == LibraryPageKind.Audiobooks
-        ? "No audiobooks to show.\n\nFiles ending in .m4b and files with the genre Audiobook appear here by themselves. For others, choose Audiobook as the media kind in Get Info."
-        : "No matches";
+    /// <summary>Only Audiobooks explains itself; for the rest, and for a search, MainViewModel.EmptyList speaks.</summary>
+    public bool ShowsEmptyText => IsEmpty && Kind == LibraryPageKind.Audiobooks && !_searched;
+    public string EmptyText => "No audiobooks to show.\n\nFiles ending in .m4b and files with the genre Audiobook appear here by themselves. For others, choose Audiobook as the media kind in Get Info.";
     /// <summary>Where the page is scrolled to; the view keeps it up to date.</summary>
     public double ScrollOffset { get; set; }
 
@@ -67,8 +68,9 @@ public sealed class LibraryPageViewModel : ObservableObject
     // ---------- New tiles, new width ----------
 
     /// <summary>Shows new tiles; what was open stays open if it is still there.</summary>
-    public void Show(LibraryPageData data)
+    public void Show(LibraryPageData data, bool searched = false)
     {
+        _searched = searched;
         LibraryTile? Again(LibraryTile? old, IReadOnlyList<LibraryTile> among) => old is null ? null : among.FirstOrDefault(n => n.Key == old.Key);
         _all = data.Tiles;
         _status = data.Status;
@@ -81,6 +83,7 @@ public sealed class LibraryPageViewModel : ObservableObject
         Rebuild(_open, RowSlideKind.None, null);
         OnPropertyChanged(nameof(Tiles));
         OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(ShowsEmptyText));
     }
 
     public void SetWidth(double width)

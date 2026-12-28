@@ -132,19 +132,19 @@
                 <DataGridTemplateColumn Width="28">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <TextBlock Text="&#xE767;" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"
-                                       Visibility="{Binding IsNowPlaying, Converter={StaticResource BoolToVis}}">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="{DynamicResource NowPlayingBrush}" />
+                            <c:PlayingBars Player="{Binding DataContext.Player, RelativeSource={RelativeSource AncestorType=Window}}" IsPlaying="{Binding DataContext.SongBarsMove, RelativeSource={RelativeSource AncestorType=Window}}"
+                                           VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding IsNowPlaying, Converter={StaticResource BoolToVis}}">
+                                <c:PlayingBars.Style>
+                                    <Style TargetType="c:PlayingBars">
+                                        <Setter Property="BarBrush" Value="{DynamicResource NowPlayingBrush}" />
                                         <Style.Triggers>
                                             <Trigger Property="c:SelectionState.IsHighlighted" Value="True">
-                                                <Setter Property="Foreground" Value="{DynamicResource SelectionActiveText}" />
+                                                <Setter Property="BarBrush" Value="{DynamicResource SelectionActiveText}" />
                                             </Trigger>
                                         </Style.Triggers>
                                     </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
+                                </c:PlayingBars.Style>
+                            </c:PlayingBars>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>

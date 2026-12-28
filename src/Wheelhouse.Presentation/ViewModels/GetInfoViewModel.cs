@@ -145,6 +145,7 @@ public sealed class GetInfoViewModel : ObservableObject
             : $"{TimeFormat.Total(TimeSpan.FromMilliseconds(tracks.Sum(t => t.DurationMs)))} · {TimeFormat.Size(tracks.Sum(t => t.FileSize))}";
         FilePath = single ? first.Path : "";
         ArtworkPath = first.Path;
+        CoverTitle = string.IsNullOrWhiteSpace(first.AlbumOrBook) ? first.DisplayTitle : first.AlbumOrBook;
 
         SetStarsCommand = new RelayCommand(p =>
         {
@@ -161,6 +162,8 @@ public sealed class GetInfoViewModel : ObservableObject
     public string FileDetails { get; }
     public string FilePath { get; }
     public string ArtworkPath { get; }
+    /// <summary>Whose initials stand in for a missing cover.</summary>
+    public string CoverTitle { get; }
 
     public TagFieldViewModel Title { get; }
     public TagFieldViewModel Artist { get; }

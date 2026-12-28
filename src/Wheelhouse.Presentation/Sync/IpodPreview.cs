@@ -46,12 +46,8 @@ public static class IpodPreview
     /// </summary>
     public static string Summary(IpodSyncPlan plan)
     {
-        static string N(int n) => n.ToString("N0", CultureInfo.CurrentCulture);
         var parts = new List<string>();
-        var add = plan.Add.Count(a => !a.Item.Unticked);
-        var update = plan.Update.Count(u => !u.Item.Unticked) + plan.ReplaceAudio.Count(r => !r.Item.Unticked);
-        var again = plan.Reconvert.Count(r => !r.Item.Unticked);
-        var remove = plan.Remove.Count(r => !r.Item.Unticked);
+        var (add, update, again, remove) = Changes(plan);
         if (add > 0) parts.Add($"add {N(add)}");
         if (update > 0) parts.Add($"update {N(update)}");
         if (again > 0) parts.Add($"convert {N(again)} again");
@@ -61,6 +57,26 @@ public static class IpodPreview
         if (parts.Count > 0) return $"Next sync: {string.Join(", ", parts)}";
         return IsEmpty(plan) ? IpodPageText.UpToDate : IpodPageText.NothingToSync;
     }
+
+    /// <summary>The same as lines for the page's Next sync card; empty when nothing would change.</summary>
+    public static IReadOnlyList<IpodSummaryLine> SummaryLines(IpodSyncPlan plan)
+    {
+        var (add, update, again, remove) = Changes(plan);
+        return new (string Label, int Count)[]
+        {
+            ("Add", add), ("Update", update), ("Convert again", again), ("Remove", remove),
+            ("Change playlists", plan.Playlists.Count), ("Plays and ratings", plan.PlaysAndRatings.Count),
+        }.Where(l => l.Count > 0).Select(l => new IpodSummaryLine(l.Label, N(l.Count))).ToList();
+    }
+
+    /// <summary>The ticked songs of each kind of change.</summary>
+    private static (int Add, int Update, int Again, int Remove) Changes(IpodSyncPlan plan) => (
+        plan.Add.Count(a => !a.Item.Unticked),
+        plan.Update.Count(u => !u.Item.Unticked) + plan.ReplaceAudio.Count(r => !r.Item.Unticked),
+        plan.Reconvert.Count(r => !r.Item.Unticked),
+        plan.Remove.Count(r => !r.Item.Unticked));
+
+    private static string N(int n) => n.ToString("N0", CultureInfo.CurrentCulture);
 
     private static IpodPreviewAlbum AlbumOf(Track t) => new(t.EffectiveAlbumArtist.Trim(), t.Album.Trim(), t.Kind);
 

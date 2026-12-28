@@ -434,13 +434,38 @@ public partial class MainWindow : Window
     {
         if (e.PropertyName is nameof(MainViewModel.SortColumn) or nameof(MainViewModel.SortAscending)) UpdateSortArrows();
         if (e.PropertyName == nameof(MainViewModel.IsDarkTheme)) NativeMethods.SetDarkTitleBar(this, App.IsDark);
-        if (e.PropertyName == nameof(MainViewModel.ShowUpNext)) ApplyPaneSizes();   // Up Next takes room from the list only while shown
+        if (e.PropertyName == nameof(MainViewModel.ShowUpNext))
+        {
+            ApplyPaneSizes();   // Up Next takes room from the list only while shown
+            if (_vm.ShowUpNext)
+            {
+                Motion.SlideIn(UpNextPanel, UpNextPanel.Width);
+                Motion.SlideIn(UpNextDivider, UpNextPanel.Width);
+            }
+        }
+        FadeInNewPage(e.PropertyName);
         if (e.PropertyName is nameof(MainViewModel.IsPlaying) or nameof(MainViewModel.CanPlayPause) or nameof(MainViewModel.HasNowPlaying))
             UpdateThumbButtons();
         if (e.PropertyName == nameof(MainViewModel.Taskbar)) UpdateTaskbarProgress();
         if (e.PropertyName == nameof(MainViewModel.IsMiniPlayer)) ApplyMiniPlayer();
         if (e.PropertyName == nameof(MainViewModel.IsPortholeOpen)) FocusPorthole();
         if (e.PropertyName == nameof(MainViewModel.IsPortholeFullScreen)) ApplyPortholeFullScreen();
+    }
+
+    private (SourceKind?, long, SourceItem?) _pageShown;
+
+    /// <summary>Another page, playlist or view fades in quickly. A playlist list made anew (a rename) is still the same page.</summary>
+    private void FadeInNewPage(string? changed)
+    {
+        if (changed == nameof(MainViewModel.SelectedSource))
+        {
+            var source = _vm.SelectedSource;
+            var page = (source?.Kind, source?.PlaylistId ?? 0L, source?.IsDevice == true ? source : null);
+            if (page == _pageShown) return;
+            _pageShown = page;
+        }
+        else if (changed != nameof(MainViewModel.IsBrowserMode)) return;   // Cover Flow ⇄ Browser, told once the new list is there
+        Motion.FadeIn(MainContent, from: 0.2, ms: 160);
     }
 
     /// <summary>The keys go to the porthole while it is up (not to the page behind it), and back to the page afterwards.</summary>

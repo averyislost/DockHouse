@@ -59,6 +59,9 @@ public abstract class SpectrumElement : FrameworkElement
     /// <summary>False = no movement: nothing is asked of the player.</summary>
     protected virtual bool Moves => true;
 
+    /// <summary>False = the bars come down to rest, whatever is playing.</summary>
+    protected virtual bool Listens => true;
+
     protected abstract void LevelsChanged();
 
     /// <summary>Every frame while it can be seen; <paramref name="changed"/> = the bars moved.</summary>
@@ -109,7 +112,8 @@ public abstract class SpectrumElement : FrameworkElement
             _bands = new float[n];
             _motion = new BarMotion(n);
         }
-        Player?.GetSpectrum(_bands);
+        if (Listens) Player?.GetSpectrum(_bands);
+        else Array.Clear(_bands);
         Frame(seconds, _motion.Step(_bands, seconds));
     }
 }

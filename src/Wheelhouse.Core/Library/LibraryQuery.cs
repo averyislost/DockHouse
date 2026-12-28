@@ -178,21 +178,28 @@ public static partial class LibraryQuery
 
     // ---------- Column browser ----------
 
-    public sealed record BrowserColumns(IReadOnlyList<string> Genres, IReadOnlyList<string> Artists, IReadOnlyList<string> Albums, IReadOnlyList<Track> Tracks);
+    public sealed record BrowserColumns(IReadOnlyList<string> Genres, IReadOnlyList<string> Artists, IReadOnlyList<string> Albums, IReadOnlyList<Track> Tracks)
+    {
+        /// <summary>How many artists and albums there are, counted as the Artists and Albums pages do (two albums of the same name by
+        /// different artists are two, though the column lists the name once).</summary>
+        public int ArtistCount { get; init; }
+        public int AlbumCount { get; init; }
+    }
 
     /// <summary>
     /// Genre → Album Artist → Album filtering, like the classic column browser. A null selection means "All".
+    /// A song that lists several genres is under its first, as on the Genres page and the iPod.
     /// Each column only lists values present after the columns to its left are applied.
     /// </summary>
     public static BrowserColumns Browse(IReadOnlyList<Track> tracks, string? genre, string? artist, string? album)
     {
-        var genres = Distinct(tracks.Select(t => t.Genre));
-        var byGenre = genre is null ? tracks : tracks.Where(t => Eq(t.Genre, genre)).ToList();
+        var genres = Distinct(tracks.Select(t => GenreText.First(t.Genre)));
+        var byGenre = genre is null ? tracks : tracks.Where(t => Eq(GenreText.First(t.Genre), genre)).ToList();
         var artists = DistinctSorted(byGenre, t => t.EffectiveAlbumArtist, AlbumArtistSortKey);
         var byArtist = artist is null ? byGenre : byGenre.Where(t => Eq(t.EffectiveAlbumArtist, artist)).ToList();
         var albums = DistinctSorted(byArtist, t => t.Album, AlbumSortKey);
         var byAlbum = album is null ? byArtist : byArtist.Where(t => Eq(t.Album, album)).ToList();
-        return new BrowserColumns(genres, artists, albums, byAlbum);
+        return new BrowserColumns(genres, artists, albums, byAlbum) { ArtistCount = ArtistCount(byGenre), AlbumCount = AlbumCount(byArtist) };
     }
 
     private static bool Eq(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);

@@ -181,7 +181,8 @@
                         <Border Width="44" Height="44" CornerRadius="3" ClipToBounds="True" Background="{DynamicResource LcdTrack}" VerticalAlignment="Center">
                             <Grid>
                                 <Path Data="{StaticResource IconMusic}" Stroke="{DynamicResource LcdSubtext}" StrokeThickness="1.6" Width="18" Height="18" Stretch="Uniform" />
-                                <c:ArtworkImage x:Name="NowCover" TrackPath="{Binding NowArtworkPath}" Picture="{Binding NowArtworkPicture}" DecodeSize="88" />
+                                <c:CoverInitials Title="{Binding NowCoverTitle}" Radius="3" Visibility="{Binding IsMissing, ElementName=NowCover, Converter={StaticResource BoolToVis}}" />
+                                <c:ArtworkImage x:Name="NowCover" Fades="False" TrackPath="{Binding NowArtworkPath}" Picture="{Binding NowArtworkPicture}" DecodeSize="88" />
                             </Grid>
                         </Border>
                         <!-- Name, Artist — Album (scrolling when too long), and the seek bar with its times. -->

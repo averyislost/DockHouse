@@ -388,6 +388,13 @@ public static class LibraryViewsTests
 
         page.PlaySong(SongAt(2));
         t.Equal("play: the album, from that song", ("71,72,73,74", 2, "Album"), played[^1]);
+        var rowsBefore = updates.Count;
+        page.PlayTile(Tile(2));
+        t.Equal("play button: the whole album, from its first song", ("21,22,23,24", 0, "Album"), played[^1]);
+        t.True("play button: what is open and selected stays", page.Open == Tile(7) && !Tile(2).IsOpen && page.SelectedSongs.Count == 4 && updates.Count == rowsBefore);
+        var artist = LibraryPageData.Build(LibraryPageKind.Artists, [.. songs, Song(200, "Artist 03", "Later", 1)], "").Tiles[3];
+        page.PlayTile(artist);
+        t.Equal("play button: every album of an artist, under the artist's name", (5, 0, "Artist 03"), (played[^1].Songs.Split(',').Length, played[^1].Index, played[^1].Name));
 
         page.Show(LibraryPageData.Build(LibraryPageKind.Albums, songs.Where(s => s.Id != 72).ToList(), ""));
         t.True("refresh: the open album stays open, without the song that left",

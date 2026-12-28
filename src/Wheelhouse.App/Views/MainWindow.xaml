@@ -403,7 +403,8 @@
                                     Cursor="Hand" MouseLeftButtonUp="OnNowPlayingArtClick" ToolTip="Show the album (Ctrl+L)">
                                 <Grid>
                                     <Path Data="{StaticResource IconMusic}" Stroke="{DynamicResource LcdSubtext}" StrokeThickness="1.6" Width="18" Height="18" Stretch="Uniform" />
-                                    <c:ArtworkImage x:Name="NowCover" TrackPath="{Binding NowArtworkPath}" Picture="{Binding NowArtworkPicture}" DecodeSize="96" />
+                                    <c:CoverInitials Title="{Binding NowCoverTitle}" Radius="4" Visibility="{Binding IsMissing, ElementName=NowCover, Converter={StaticResource BoolToVis}}" />
+                                    <c:ArtworkImage x:Name="NowCover" Fades="False" TrackPath="{Binding NowArtworkPath}" Picture="{Binding NowArtworkPicture}" DecodeSize="96" />
                                 </Grid>
                             </Border>
                         </Grid>
@@ -660,20 +661,19 @@
                             <DataGridTemplateColumn Width="28" CanUserResize="False" CanUserSort="False" CanUserReorder="False">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="&#xE767;" FontFamily="{StaticResource IconFont}" FontSize="12"
-                                                   VerticalAlignment="Center" HorizontalAlignment="Center"
-                                                   Visibility="{Binding IsNowPlaying, Converter={StaticResource BoolToVis}}">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Foreground" Value="{DynamicResource NowPlayingBrush}" />
+                                        <c:PlayingBars Player="{Binding DataContext.Player, RelativeSource={RelativeSource AncestorType=Window}}" IsPlaying="{Binding DataContext.SongBarsMove, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                       VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding IsNowPlaying, Converter={StaticResource BoolToVis}}">
+                                            <c:PlayingBars.Style>
+                                                <Style TargetType="c:PlayingBars">
+                                                    <Setter Property="BarBrush" Value="{DynamicResource NowPlayingBrush}" />
                                                     <Style.Triggers>
                                                         <Trigger Property="c:SelectionState.IsHighlighted" Value="True">
-                                                            <Setter Property="Foreground" Value="{DynamicResource SelectionActiveText}" />
+                                                            <Setter Property="BarBrush" Value="{DynamicResource SelectionActiveText}" />
                                                         </Trigger>
                                                     </Style.Triggers>
                                                 </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
+                                            </c:PlayingBars.Style>
+                                        </c:PlayingBars>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
@@ -768,6 +768,17 @@
                 <v:LibraryPage x:Name="TilePage" Grid.RowSpan="2" DataContext="{Binding CurrentTilePage}"
                                Visibility="{Binding DataContext.IsTilePage, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" />
 
+                <!-- Nothing to list: why, and what helps. Without a background, so an empty list under it still takes clicks. -->
+                <StackPanel Grid.Row="1" MaxWidth="420" Margin="24,40,24,16" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            DataContext="{Binding EmptyList}"
+                            Visibility="{Binding DataContext.EmptyList, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource NotEmptyToVis}}">
+                    <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" />
+                    <TextBlock Text="{Binding Text}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,0" />
+                    <Button Style="{StaticResource RaisedButton}" Content="{Binding Button}" HorizontalAlignment="Center" Margin="0,16,0,0" Padding="18,0"
+                            Command="{Binding DataContext.EmptyListCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                            Visibility="{Binding Button, Converter={StaticResource NotEmptyToVis}}" />
+                </StackPanel>
+
                 <!-- First run: empty library (it covers a page's header too) -->
                 <Border Background="{DynamicResource ContentBackground}" Visibility="{Binding ShowWelcome, Converter={StaticResource BoolToVis}}">
                     <Border.Style>
@@ -845,7 +856,10 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <Border Width="38" Height="38" CornerRadius="3" ClipToBounds="True" Background="{DynamicResource BorderBrush}">
-                                    <c:ArtworkImage TrackPath="{Binding NowArtworkPath}" Picture="{Binding NowArtworkPicture}" DecodeSize="96" />
+                                    <Grid>
+                                        <c:CoverInitials Title="{Binding NowCoverTitle}" Radius="3" Visibility="{Binding IsMissing, ElementName=UpNextCover, Converter={StaticResource BoolToVis}}" />
+                                        <c:ArtworkImage x:Name="UpNextCover" Fades="False" TrackPath="{Binding NowArtworkPath}" Picture="{Binding NowArtworkPicture}" DecodeSize="96" />
+                                    </Grid>
                                 </Border>
                                 <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding NowTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
@@ -935,7 +949,7 @@
             <Thumb Style="{StaticResource PaneSplitterVertical}" Tag="{x:Static svc:Pane.Sidebar}" HorizontalAlignment="Right" Margin="0,0,-1,0"
                    HorizontalContentAlignment="Right" Padding="0,0,1,0" Focusable="False" FocusVisualStyle="{x:Null}"
                    DragStarted="OnSplitterDragStarted" DragDelta="OnSplitterDragDelta" PreviewMouseLeftButtonDown="OnSplitterMouseDown" />
-            <Thumb Grid.Column="2" Style="{StaticResource PaneSplitterVertical}" Tag="{x:Static svc:Pane.UpNext}" HorizontalAlignment="Left" Margin="-1,0,0,0"
+            <Thumb x:Name="UpNextDivider" Grid.Column="2" Style="{StaticResource PaneSplitterVertical}" Tag="{x:Static svc:Pane.UpNext}" HorizontalAlignment="Left" Margin="-1,0,0,0"
                    HorizontalContentAlignment="Left" Padding="1,0,0,0" Focusable="False" FocusVisualStyle="{x:Null}"
                    Visibility="{Binding ShowUpNext, Converter={StaticResource BoolToVis}}"
                    DragStarted="OnSplitterDragStarted" DragDelta="OnSplitterDragDelta" PreviewMouseLeftButtonDown="OnSplitterMouseDown" />

@@ -50,6 +50,11 @@ public sealed partial class IpodPageViewModel
     /// <summary>"Next sync: add 120, convert 96 again, remove 8", "Everything is up to date." or "Working out the preview…".</summary>
     public string? PreviewSummary { get => _previewSummary; private set => Set(ref _previewSummary, value); }
 
+    private IReadOnlyList<IpodSummaryLine> _nextSyncLines = [];
+    /// <summary>The Next sync card's lines. They stay (dimmed) while a new preview is worked out, so the card doesn't blink.
+    /// Empty = the card shows <see cref="PreviewSummary"/> instead.</summary>
+    public IReadOnlyList<IpodSummaryLine> NextSyncLines { get => _nextSyncLines; private set => Set(ref _nextSyncLines, value); }
+
     private IpodCapacity _capacity = IpodCapacity.From(0, 0, 0, null);
     public IpodCapacity Capacity { get => _capacity; private set => Set(ref _capacity, value); }
 
@@ -150,6 +155,7 @@ public sealed partial class IpodPageViewModel
                     _planFailed = true;
                     _planInput = null;
                     PreviewSummary = null;   // the notice says what went wrong
+                    NextSyncLines = [];
                     IsPlanning = false;
                     OnPropertyChanged(nameof(CanSync));
                     _planError = error;
@@ -185,6 +191,7 @@ public sealed partial class IpodPageViewModel
         _planRules = r.Rules;
         OverviewLines = r.Lines;
         PreviewSummary = r.Summary;
+        NextSyncLines = IpodPreview.SummaryLines(r.Plan);
         BelowOwnFormatText = r.BelowOwnFormat;
         SetStaying(r.Staying);
         ShowCapacity(r.Capacity);
@@ -204,6 +211,7 @@ public sealed partial class IpodPageViewModel
         OverviewLines = [];
         BelowOwnFormatText = null;
         PreviewSummary = IpodPageText.PreviewWaitingForRecord;
+        NextSyncLines = [];
         _planWarning = null;
         RebuildNotices();
         IsPlanning = false;

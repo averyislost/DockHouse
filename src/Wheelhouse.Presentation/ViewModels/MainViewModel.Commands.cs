@@ -118,6 +118,8 @@ public sealed partial class MainViewModel
     public RelayCommand ShowInExplorerCommand { get; private set; } = null!;
     public RelayCommand AddMusicFolderCommand { get; private set; } = null!;
     public RelayCommand RescanCommand { get; private set; } = null!;
+    /// <summary>The button of <see cref="EmptyList"/>.</summary>
+    public RelayCommand EmptyListCommand { get; private set; } = null!;
     public RelayCommand NewPlaylistCommand { get; private set; } = null!;
     public RelayCommand NewPlaylistFromSelectionCommand { get; private set; } = null!;
     public RelayCommand AddToPlaylistCommand { get; private set; } = null!;
@@ -178,6 +180,7 @@ public sealed partial class MainViewModel
         });
         AddMusicFolderCommand = new RelayCommand(() => _ = AddMusicFolderAsync());
         RescanCommand = new RelayCommand(() => _ = ScanAsync(_library.WatchFolders, "Checking your music folders"), () => !_isScanning);
+        EmptyListCommand = new RelayCommand(DoEmptyListAction);
         NewPlaylistCommand = new RelayCommand(() => NewPlaylist("Untitled Playlist", []));
         NewPlaylistFromSelectionCommand = new RelayCommand(() => NewPlaylist("Untitled Playlist", SelectedTrackList().Select(t => t.Id).ToList()));
         NewSmartPlaylistCommand = new RelayCommand(NewSmartPlaylist);

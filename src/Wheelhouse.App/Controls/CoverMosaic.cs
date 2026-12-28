@@ -25,11 +25,18 @@ public sealed class CoverMosaic : FrameworkElement
         typeof(CoverMosaic), new PropertyMetadata(false));
     public static readonly DependencyProperty HasPictureProperty = HasPictureKey.DependencyProperty;
 
+    private static readonly DependencyPropertyKey IsMissingKey = DependencyProperty.RegisterReadOnly(
+        nameof(IsMissing), typeof(bool), typeof(CoverMosaic), new PropertyMetadata(false));
+
+    public static readonly DependencyProperty IsMissingProperty = IsMissingKey.DependencyProperty;
+
     private IReadOnlyList<ImageSource> _pictures = [];
     private ImageSource? _photo;
     private int _photoVersion;
     private ArtworkCache.Request? _request;
     private bool _again;
+    private bool _looked;
+    private bool _photoWaits;
 
     public CoverMosaic()
     {
@@ -46,8 +53,17 @@ public sealed class CoverMosaic : FrameworkElement
     public bool Round { get => (bool)GetValue(RoundProperty); set => SetValue(RoundProperty, value); }
     public int Wanted { get => (int)GetValue(WantedProperty); set => SetValue(WantedProperty, value); }
     public string? Photo { get => (string?)GetValue(PhotoProperty); set => SetValue(PhotoProperty, value); }
-    /// <summary>False while loading or when there is no cover: the tile shows its initials.</summary>
+    /// <summary>False while loading or when there is no cover.</summary>
     public bool HasPicture => (bool)GetValue(HasPictureProperty);
+
+    /// <summary>True once it is known that there is neither a cover nor a photo: the tile shows its initials. Never while loading.</summary>
+    public bool IsMissing => (bool)GetValue(IsMissingProperty);
+
+    private void Tell()
+    {
+        SetValue(HasPictureKey, _pictures.Count > 0 || _photo is not null);
+        SetValue(IsMissingKey, _looked && _pictures.Count == 0 && _photo is null && !_photoWaits);
+    }
 
     private ArtworkCache.Request? DropRequest()
     {
@@ -59,25 +75,34 @@ public sealed class CoverMosaic : FrameworkElement
     {
         DropRequest();
         _again = false;
+        BeginAnimation(OpacityProperty, null);
+        _looked = Covers is not { Count: > 0 };
         Show([]);
         if (Covers is not { Count: > 0 } covers) return;
+        var waited = false;
         var request = _request = new ArtworkCache.Request();
         var found = new List<ImageSource>();
         foreach (var path in covers)
         {
-            var picture = ArtworkCache.TryGetCached(path, CoverSize, out var ready) ? ready : await ArtworkCache.GetAsync(path, CoverSize, request);
+            if (!ArtworkCache.TryGetCached(path, CoverSize, out var picture))
+            {
+                waited = true;
+                picture = await ArtworkCache.GetAsync(path, CoverSize, request);
+            }
             if (request.IsDropped) return;
             if (picture is not null) found.Add(picture);
             if (found.Count == Wanted) break;
         }
         if (ReferenceEquals(request, _request)) _request = null;
+        _looked = true;
         Show(found.Count == Wanted ? found : found.Take(1).ToList());
+        if (waited && found.Count > 0 && _photo is null) Motion.FadeIn(this);
     }
 
     private void Show(IReadOnlyList<ImageSource> pictures)
     {
         _pictures = pictures;
-        SetValue(HasPictureKey, pictures.Count > 0 || _photo is not null);
+        Tell();
         InvalidateVisual();
     }
 
@@ -87,18 +112,25 @@ public sealed class CoverMosaic : FrameworkElement
         var version = ++_photoVersion;
         BeginAnimation(PhotoOpacityProperty, null);
         SetValue(PhotoOpacityProperty, 1.0);
+        _photoWaits = Photo is { Length: > 0 };
         if (_photo is not null)
         {
             _photo = null;
-            SetValue(HasPictureKey, _pictures.Count > 0);
             InvalidateVisual();
         }
+        Tell();
         if (Photo is not { Length: > 0 } path) return;
         var picture = await ArtworkCache.DecodePhotoAsync(path);
-        if (version != _photoVersion || picture is null) return;   // another photo was asked for meanwhile, or it can't be read
+        if (version != _photoVersion) return;   // another photo was asked for meanwhile
+        _photoWaits = false;
+        if (picture is null)   // it can't be read
+        {
+            Tell();
+            return;
+        }
         var fade = _pictures.Count > 0 && SystemParameters.ClientAreaAnimation;
         _photo = picture;
-        SetValue(HasPictureKey, true);
+        Tell();
         if (fade) BeginAnimation(PhotoOpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)));
         InvalidateVisual();
     }

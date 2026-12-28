@@ -152,6 +152,7 @@ public static class IpodTests
         PracticeModeTests.Run(t);
         MenuStateTests.Run(t);
         SongFileTests.Run(t);            // Apple Lossless files Windows refuses
+        FinishingTouchesTests.Run(t);   // the list fits the window, the counts agree, empty lists, missing covers
         SmoothScrollingTests.Run(t);
         ToolbarLayoutTests.Run(t);
         MediaControlsTests.Run(t);    // Windows' media controls: the song, the buttons, the position

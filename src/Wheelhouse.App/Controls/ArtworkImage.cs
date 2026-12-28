@@ -22,6 +22,11 @@ public sealed class ArtworkImage : Image
 
     public static readonly DependencyProperty HasArtworkProperty = HasArtworkKey.DependencyProperty;
 
+    private static readonly DependencyPropertyKey IsMissingKey = DependencyProperty.RegisterReadOnly(
+        nameof(IsMissing), typeof(bool), typeof(ArtworkImage), new PropertyMetadata(false));
+
+    public static readonly DependencyProperty IsMissingProperty = IsMissingKey.DependencyProperty;
+
     private ArtworkCache.Request? _request;
     private bool _again;
     private int _seen = ArtworkCache.ForgottenCount;
@@ -71,6 +76,12 @@ public sealed class ArtworkImage : Image
     /// <summary>False while loading or when the album has no cover (so a placeholder can show).</summary>
     public bool HasArtwork => (bool)GetValue(HasArtworkProperty);
 
+    /// <summary>True once it is known that there is no cover (never while loading), so what stands in for one doesn't flash by.</summary>
+    public bool IsMissing => (bool)GetValue(IsMissingProperty);
+
+    /// <summary>A cover that had to be loaded fades in. Off for Now Playing, where an album's songs follow each other with the same one.</summary>
+    public bool Fades { get; set; } = true;
+
     private void OnForgotten(string path) => Dispatcher.BeginInvoke(() =>
     {
         if (string.Equals(path, TrackPath, StringComparison.OrdinalIgnoreCase)) Reload();
@@ -88,7 +99,7 @@ public sealed class ArtworkImage : Image
         {
             Apply(null);
             var own = await ArtworkCache.DecodeAsync(picture, size);
-            if (ReferenceEquals(picture, Picture) && size == DecodeSize) Apply(own);
+            if (ReferenceEquals(picture, Picture) && size == DecodeSize) Apply(own, loaded: true);
             return;
         }
         if (string.IsNullOrEmpty(path))
@@ -100,6 +111,7 @@ public sealed class ArtworkImage : Image
         if (ArtworkCache.TryGetCached(path, size, out var cached))
         {
             Apply(cached);
+            SetValue(IsMissingKey, cached is null);
             return;
         }
 
@@ -108,12 +120,14 @@ public sealed class ArtworkImage : Image
         var image = await ArtworkCache.GetAsync(path, size, request);
         if (request.IsDropped) return;   // scrolled away, or another cover is wanted now
         if (ReferenceEquals(request, _request)) _request = null;
-        if (path == TrackPath && size == DecodeSize && Picture is not { Length: > 0 }) Apply(image); // still wanted?
+        if (path == TrackPath && size == DecodeSize && Picture is not { Length: > 0 }) Apply(image, loaded: true); // still wanted?
     }
 
-    private void Apply(ImageSource? image)
+    private void Apply(ImageSource? image, bool loaded = false)
     {
         Source = image;
         SetValue(HasArtworkKey, image is not null);
+        SetValue(IsMissingKey, loaded && image is null);
+        if (loaded && image is not null && Fades) Motion.FadeIn(this);
     }
 }

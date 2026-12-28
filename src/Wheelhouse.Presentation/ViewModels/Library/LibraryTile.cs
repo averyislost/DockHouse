@@ -98,7 +98,7 @@ public sealed record LibraryPageData(IReadOnlyList<LibraryTile> Tiles, string St
                     Kind = TileKind.Genre, Key = g.Key, Title = g.Name, Subtitle = TimeFormat.Count(g.Albums.Count, "album", "albums"),
                     JumpFirst = g.Name, Groups = g.Albums,
                 }).ToList(),
-                $"{TimeFormat.Count(genres.Count, "genre", "genres")}, {counts}"),
+                $"{TimeFormat.Count(search.Trim().Length == 0 ? LibraryQuery.GenreCount(songs) : genres.Count, "genre", "genres")}, {counts}"),
             _ => new(albums.Select(LibraryTile.OfAlbum).ToList(), counts),
         };
     }

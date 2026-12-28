@@ -7,6 +7,16 @@ public static partial class LibraryQuery
 {
     public const int RecentlyAddedCount = 200;
 
+    // One way to count, so the browser and the pages always say the same number.
+    /// <summary>The different genres of these songs (each song's first; none = not counted).</summary>
+    public static int GenreCount(IEnumerable<Track> tracks) =>
+        tracks.Select(t => GenreText.First(t.Genre)).Where(g => g.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+
+    public static int ArtistCount(IEnumerable<Track> tracks) =>
+        tracks.Select(t => t.EffectiveAlbumArtist.Trim().ToLowerInvariant()).Distinct().Count();
+
+    public static int AlbumCount(IEnumerable<Track> tracks) => tracks.Select(t => t.AlbumKey).Distinct().Count();
+
     /// <summary>The files of one kind. Everything called "music" in the app shows only <see cref="MediaKind.Music"/>.</summary>
     public static List<Track> OfKind(IEnumerable<Track> tracks, MediaKind kind) => tracks.Where(t => t.Kind == kind).ToList();
 

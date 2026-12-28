@@ -112,6 +112,43 @@ public static class SongColumns
     public static double WidthOf(SongColumnSetting setting) =>
         setting.Width ?? Info(setting.Id)?.DefaultWidth ?? 100;
 
+    /// <summary>The columns that give way when the list fits the window; the others (numbers, stars, badges) keep their width.</summary>
+    private static readonly HashSet<string> Flexible = [Name, Artist, Album, Genre, AlbumArtist, Composer];
+
+    /// <summary>How narrow fitting may make a column. Narrower than this the list scrolls sideways instead.</summary>
+    private static double FitMin(string id, double width) =>
+        Math.Min(width, Math.Max(Info(id)?.MinWidth ?? 40, id == Name ? 110 : 64));
+
+    /// <summary>
+    /// The widths that make the shown columns fill <paramref name="room"/> exactly: the text columns share what the others
+    /// leave, in proportion to their own widths. With too little room for that they are at their narrowest.
+    /// </summary>
+    public static IReadOnlyList<double> Fit(IReadOnlyList<(string Id, double Width)> shown, double room)
+    {
+        var widths = shown.Select(c => c.Width).ToArray();
+        var open = Enumerable.Range(0, shown.Count).Where(i => Flexible.Contains(shown[i].Id)).ToList();
+        if (open.Count == 0 || !double.IsFinite(room) || room <= 0) return widths;
+        var left = Math.Floor(room) - Enumerable.Range(0, shown.Count).Except(open).Sum(i => widths[i]);
+        while (open.Count > 0)
+        {
+            var scale = left / open.Sum(i => shown[i].Width);
+            var tooNarrow = open.Where(i => shown[i].Width * scale < FitMin(shown[i].Id, shown[i].Width)).ToList();
+            if (tooNarrow.Count == 0)
+            {
+                foreach (var i in open) widths[i] = Math.Floor(shown[i].Width * scale);
+                widths[open[0]] += left - open.Sum(i => widths[i]);   // what rounding left over
+                break;
+            }
+            foreach (var i in tooNarrow)
+            {
+                widths[i] = FitMin(shown[i].Id, shown[i].Width);
+                left -= widths[i];
+                open.Remove(i);
+            }
+        }
+        return widths;
+    }
+
     /// <summary>Shows or hides a column. Name can't be hidden. Returns whether anything changed.</summary>
     public static bool SetVisible(List<SongColumnSetting> layout, string id, bool visible)
     {
