@@ -1,0 +1,129 @@
+{
+  "Theme": "Dark",
+  "Accent": "Orange",
+  "DisplayColour": "Amber",
+  "Volume": 0.4,
+  "ViewMode": "Browser",
+  "ShowUpNext": false,
+  "NowPlayingShows": "Porthole",
+  "ShowVisualizer": false,
+  "SmoothScrolling": false,
+  "NowPlayingTime": "Total",
+  "NowPlayingLine": "YearGenre",
+  "Shuffle": true,
+  "Repeat": "One",
+  "SortColumn": "Size",
+  "SortAscending": false,
+  "WindowLeft": 74,
+  "WindowTop": 75,
+  "WindowWidth": 262,
+  "WindowHeight": 263,
+  "WindowMaximized": true,
+  "SidebarWidth": 265,
+  "UpNextWidth": 266,
+  "CoverFlowHeight": 260,
+  "BrowserHeight": 261,
+  "SongListColumns": [
+    {
+      "Id": "genre",
+      "Visible": true,
+      "Width": 150,
+      "Star": false
+    },
+    {
+      "Id": "composer",
+      "Visible": true,
+      "Width": 120,
+      "Star": false
+    }
+  ],
+  "SongListFitsWindow": false,
+  "OutputDeviceId": "OutputDeviceId 234",
+  "SmoothTransport": false,
+  "SmoothTransportMs": 136,
+  "FadeInMs": 137,
+  "FadeOutMs": 138,
+  "GapMs": -500,
+  "KeepAlbumsGapless": false,
+  "VolumeLevelling": "ByAlbum",
+  "EqualizerOn": true,
+  "EqualizerPreamp": -3,
+  "EqualizerBands": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    -1,
+    -2,
+    -3,
+    -4,
+    -5
+  ],
+  "EqualizerPreset": "Name 248",
+  "EqualizerUserPresets": [
+    {
+      "Name": "Name 248",
+      "Preamp": -3,
+      "Bands": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        -1,
+        -2,
+        -3,
+        -4,
+        -5
+      ]
+    },
+    {
+      "Name": "Name 252",
+      "Preamp": -3,
+      "Bands": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        -1,
+        -2,
+        -3,
+        -4,
+        -5
+      ]
+    }
+  ],
+  "EqualizerLeft": 55,
+  "EqualizerTop": 56,
+  "MiniPlayerOpen": true,
+  "MiniPlayerOnTop": false,
+  "MiniPlayerLeft": 59,
+  "MiniPlayerTop": 60,
+  "RipFormat": "Flac",
+  "RipBitrate": 320,
+  "RipAccuracy": "Fast",
+  "RipFolder": "RipFolder 264",
+  "RipFolderLayout": "Album",
+  "RipEjectWhenDone": true,
+  "RipAddToIpod": true,
+  "PodcastFolder": "PodcastFolder 268",
+  "IpodBackupCleanup": true,
+  "CheckForUpdates": false,
+  "LastUpdateCheck": "2026-12-01T14:31:00+00:00",
+  "SkippedVersion": "0.8.0",
+  "FoundVersion": "FoundVersion 273",
+  "FoundDownload": "FoundDownload 274",
+  "IpodImportFolder": "IpodImportFolder 275",
+  "IpodImportLayout": "Album",
+  "DriveOffsets": {
+    "maker|drive|1.0": 178
+  },
+  "DriveOffsetDoubts": {
+    "maker|drive|1.0": {
+      "Offset": 183,
+      "DiscId": "DiscId 284"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "Theme": "Dark",
+  "Volume": 0.4,
+  "ViewMode": "Browser",
+  "ShowUpNext": false,
+  "Shuffle": true,
+  "Repeat": "One",
+  "SortColumn": "LastPlayed",
+  "SortAscending": false,
+  "WindowLeft": 74,
+  "WindowTop": 75,
+  "WindowWidth": 260,
+  "WindowHeight": 261,
+  "WindowMaximized": true
+}

@@ -1,0 +1,109 @@
+{
+  "Version": 1,
+  "LastSyncedUtc": "2026-12-01T15:01:00Z",
+  "Fingerprint": "Fingerprint 302",
+  "Mode": "Selected",
+  "Selection": {
+    "PlaylistIds": [
+      1306,
+      1307
+    ],
+    "Artists": [
+      "Artists 309",
+      "Artists 310"
+    ],
+    "Genres": [
+      "Genres 312",
+      "Genres 313"
+    ],
+    "AlbumKeys": [
+      "AlbumKeys 315",
+      "AlbumKeys 316"
+    ],
+    "SongIds": [
+      1318,
+      1319
+    ],
+    "ArtistsLinked": true,
+    "FollowIpod": true,
+    "FoundOnIpod": [
+      5000000000000000323,
+      5000000000000000324
+    ],
+    "SkipAudiobooks": true,
+    "SkipPodcasts": true
+  },
+  "EjectWhenDone": true,
+  "ModelNumber": "ModelNumber 328",
+  "Songs": [
+    {
+      "IpodPersistentId": 5000000000000000331,
+      "LibraryTrackId": 1332,
+      "LibraryPath": "D:\\Music\\Song 333.flac",
+      "FileSize": 1334,
+      "FileModifiedUtc": "2026-12-01T15:35:00Z",
+      "AudioKey": "key336",
+      "LyricsHash": "LyricsHash 337",
+      "TagHash": "TagHash 338",
+      "CoverHash": "CoverHash 339",
+      "Rating": 80,
+      "PlayCount": 141,
+      "LastPlayedUnix": 1342,
+      "ResumeMs": 1343,
+      "HandPaired": true,
+      "SentAs": "aac256"
+    },
+    {
+      "IpodPersistentId": 5000000000000000347,
+      "LibraryTrackId": 1348,
+      "LibraryPath": "D:\\Music\\Song 349.flac",
+      "FileSize": 1350,
+      "FileModifiedUtc": "2026-12-01T15:51:00Z",
+      "AudioKey": "key352",
+      "LyricsHash": "LyricsHash 353",
+      "TagHash": "TagHash 354",
+      "CoverHash": "CoverHash 355",
+      "Rating": 80,
+      "PlayCount": 157,
+      "LastPlayedUnix": 1358,
+      "ResumeMs": 1359,
+      "HandPaired": true,
+      "SentAs": "aac256"
+    }
+  ],
+  "Playlists": [
+    {
+      "IpodPlaylistId": 5000000000000000364,
+      "LibraryPlaylistId": 1365
+    },
+    {
+      "IpodPlaylistId": 5000000000000000367,
+      "LibraryPlaylistId": 1368
+    }
+  ],
+  "KeptOffPlaylists": [
+    1370,
+    1371
+  ],
+  "KeptUnmatched": [
+    5000000000000000373,
+    5000000000000000374
+  ],
+  "ConvertTo": "aac256",
+  "ChooseFormat": true,
+  "ShrinkLossy": true,
+  "Overrides": [
+    {
+      "PlaylistId": 1380,
+      "AlbumKey": "AlbumKey 381",
+      "ConvertTo": "aac256",
+      "Name": "Name 383"
+    },
+    {
+      "PlaylistId": 1385,
+      "AlbumKey": "AlbumKey 386",
+      "ConvertTo": "aac256",
+      "Name": "Name 388"
+    }
+  ]
+}

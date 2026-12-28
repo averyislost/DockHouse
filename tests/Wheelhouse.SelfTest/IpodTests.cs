@@ -151,6 +151,7 @@ public static class IpodTests
         PaneLayoutTests.Run(t);   // not iPod, but part of the everyday `-- --ipod` run
         PracticeModeTests.Run(t);
         MenuStateTests.Run(t);
+        SavedFilesTests.Run(t);          // files saved by earlier versions still open
         SongFileTests.Run(t);            // Apple Lossless files Windows refuses
         FinishingTouchesTests.Run(t);   // the list fits the window, the counts agree, empty lists, missing covers
         SmoothScrollingTests.Run(t);
