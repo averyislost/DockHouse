@@ -36,7 +36,7 @@ public sealed class NAudioPlayer : IAudioPlayer
     public NAudioPlayer(Func<string, WaveStream>? openReader = null, Func<string, IPcmStream?>? openStream = null)
     {
         _context = SynchronizationContext.Current;
-        var openFile = openReader ?? (path => new MediaFoundationReader(path));
+        var openFile = openReader ?? SongFile.Open;
         _openReader = path => openStream?.Invoke(path) is { } stream ? new PcmWaveStream(stream) : openFile(path);
     }
 
