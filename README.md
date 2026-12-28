@@ -4,17 +4,35 @@ Your music library, your CDs, and your iPod, all in one place. Wheelhouse is a f
 
 **Early version (0.7).** It does nearly everything planned for the full release, but few people have tried it yet.
 
+![The Music view: Cover Flow above the songs of the chosen album](screenshots/cover-flow.png)
+
 ## What it does
 
 - **Library**: add your music folders (nothing is moved or copied). Wheelhouse reads MP3, AAC/M4A, ALAC, FLAC, WAV, AIFF, Ogg, Opus and WMA, and keeps watching the folders for changes. Wheelhouse has been built to support large music libraries.
 - **Views**: Cover Flow and pages for Artists, Albums, Genres and Recently Added, in light or dark, with a choice of accent colours.
 - **Playback**: gapless or crossfade, Up Next, shuffle and repeat, volume levelling, a 10-band equalizer, a sleep timer, a mini player and a full-screen porthole visualizer. Works with media keys and Windows' own media controls.
-- **Playlists**: standard, and smart playlists with your own rules.
+- **Playlists**: standard, and smart playlists with your own rules. You can also describe a playlist in plain words ("an hour of jazz and folk, 4 stars or more") and Wheelhouse makes the rules.
 - **Get Info**: edit the details of one song or hundreds at once, with undo.
 - **Library Checkup** finds missing covers, gaps in albums and duplicates.
 - **CDs**: play or import CDs as FLAC, ALAC, AAC or MP3. Names and covers are looked up, and songs are checked against the CUETools Database.
 - **iPod**: sync your whole library or only what you choose, with a preview before anything changes. Play counts and ratings sync back and forth, songs the iPod can't play are converted, and music can be copied back to the PC.
 - **Podcasts and audiobooks**, also capable of syncing to iPod.
+
+## Screenshots
+
+The artists, albums and covers in these pictures are made up.
+
+| Albums, in dark mode | Syncing an iPod |
+|---|---|
+| ![The Albums page in dark mode, with Up Next at the side](screenshots/albums-dark.png) | ![The sync page of an iPod classic](screenshots/ipod-sync.png) |
+
+| The porthole visualizer | Describing a playlist |
+|---|---|
+| ![A ship's porthole with a sea that moves to the music](screenshots/porthole.png) | ![A playlist described in words, turned into rules](screenshots/describe-a-playlist.png) |
+
+The mini player:
+
+![The mini player: playback buttons, volume and the song that is playing](screenshots/mini-player.png)
 
 ## Currently supported iPods
 
