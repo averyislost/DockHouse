@@ -1,20 +1,20 @@
 # Wheelhouse
 
-Your music library, your CDs, and your iPod, all in one place. Wheelhouse is a free, open-source music player for Windows, with a familiar layout.
+Your music library, your CDs, and your iPod, all in one place. Wheelhouse is a free, open-source music player for Windows, with a layout that feels familiar, and easy to use. 
 
-**Early version (0.7).** It does nearly everything planned for the full release, but few people have tried it yet.
+**Early version (0.7).** It currently does nearly everything planned for the full release, but it has not gone through large-scale user testing. 
 
 ![The Music view: Cover Flow above the songs of the chosen album](screenshots/cover-flow.png)
 
-## What it does
+## Features of Wheelhouse
 
-- **Library**: add your music folders (nothing is moved or copied). Wheelhouse reads MP3, AAC/M4A, ALAC, FLAC, WAV, AIFF, Ogg, Opus and WMA, and keeps watching the folders for changes. Wheelhouse has been built to support large music libraries.
+- **Library**: add your personal music folders (nothing is moved or copied into the application). Wheelhouse reads MP3, AAC/M4A, ALAC, FLAC, WAV, AIFF, Ogg, Opus and WMA. Wheelhouse will keep watching the folders you add for any changes. Wheelhouse has been built to support large music libraries.
 - **Views**: Cover Flow and pages for Artists, Albums, Genres and Recently Added, in light or dark, with a choice of accent colours.
-- **Playback**: gapless or crossfade, Up Next, shuffle and repeat, volume levelling, a 10-band equalizer, a sleep timer, a mini player and a full-screen porthole visualizer. Works with media keys and Windows' own media controls.
-- **Playlists**: standard, and smart playlists with your own rules. You can also describe a playlist in plain words ("an hour of jazz and folk, 4 stars or more") and Wheelhouse makes the rules.
+- **Playback**: gapless or crossfade, Up Next, shuffle and repeat, volume levelling, a 10-band equalizer, a sleep timer, a mini player and a full-screen nautical-inspired porthole visualizer. Works with media keys and Windows' own media controls.
+- **Playlists**: standard, and smart playlists with your own rules. You can also describe a playlist in plain words ("an hour of jazz and folk, 4 stars or more") and Wheelhouse makes the rules. Works best with "Genre" filled out in song details. 
 - **Get Info**: edit the details of one song or hundreds at once, with undo.
-- **Library Checkup** finds missing covers, gaps in albums and duplicates.
-- **CDs**: play or import CDs as FLAC, ALAC, AAC or MP3. Names and covers are looked up, and songs are checked against the CUETools Database.
+- **Library Checkup** finds missing covers, gaps in albums and duplicates for bulk editing. 
+- **CDs**: play or import CDs as FLAC, ALAC, AAC or MP3. Names and covers are looked up, and songs are checked against the CUETools Database for accuracy. 
 - **iPod**: sync your whole library or only what you choose, with a preview before anything changes. Play counts and ratings sync back and forth, songs the iPod can't play are converted, and music can be copied back to the PC.
 - **Podcasts and audiobooks**, also capable of syncing to iPod.
 
@@ -36,7 +36,7 @@ The mini player:
 
 ## Currently supported iPods
 
-Syncing has been tried on an iPod classic 7th gen only. It is switched on for every other iPod Wheelhouse recognises except the 1st and 2nd generation, but **other iPods are untested**, and the iPod nano 5th to 7th generation carries the most risk. An iPhone or iPod touch won't work.
+iPod syncing in Wheelhouse is ported from [iOpenPod](https://github.com/TheRealSavi/iOpenPod) and builds on its developers' extensive work. In Wheelhouse, it has been successfully tested on the iPod classic 7th generation only. It is switched on for every other iPod Wheelhouse recognises except the 1st and 2nd generation, but **other iPods are untested**, and the iPod nano 5th to 7th generation carries the most risk because syncing it is more complex.
 
 Wheelhouse backs up the iPod's song list before every sync. That backup holds no music, but it does hold the list of music on the iPod and its playlists.
 
