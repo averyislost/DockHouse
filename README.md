@@ -7,7 +7,7 @@ Your music library, your CDs, and your iPod, all in one place. Wheelhouse is a f
 ## What it does
 
 - **Library**: add your music folders (nothing is moved or copied). Wheelhouse reads MP3, AAC/M4A, ALAC, FLAC, WAV, AIFF, Ogg, Opus and WMA, and keeps watching the folders for changes. Wheelhouse has been built to support large music libraries.
-- **Views**: Cover Flow and pages for Artists, Albums, Genres and Recently Added.
+- **Views**: Cover Flow and pages for Artists, Albums, Genres and Recently Added, in light or dark, with a choice of accent colours.
 - **Playback**: gapless or crossfade, Up Next, shuffle and repeat, volume levelling, a 10-band equalizer, a sleep timer, a mini player and a full-screen porthole visualizer. Works with media keys and Windows' own media controls.
 - **Playlists**: standard, and smart playlists with your own rules.
 - **Get Info**: edit the details of one song or hundreds at once, with undo.
@@ -18,9 +18,9 @@ Your music library, your CDs, and your iPod, all in one place. Wheelhouse is a f
 
 ## Currently supported iPods
 
-Syncing has been tried on an iPod classic 7th gen only. It is switched on for every other model in the list except the 1st and 2nd generation iPod, but **other iPods are untested**, and the iPod nano 5th to 7th generation carries the most risk. An iPhone or iPod touch won't work.
+Syncing has been tried on an iPod classic 7th gen only. It is switched on for every other iPod Wheelhouse recognises except the 1st and 2nd generation, but **other iPods are untested**, and the iPod nano 5th to 7th generation carries the most risk. An iPhone or iPod touch won't work.
 
-Wheelhouse backs up the iPod's song list before every sync. That backup holds no music, but it does hold the list of music currently on the iPod, as well as Playlist data. 
+Wheelhouse backs up the iPod's song list before every sync. That backup holds no music, but it does hold the list of music on the iPod and its playlists.
 
 ## Installing it
 
@@ -37,17 +37,17 @@ To update, run the newer installer. Your library and settings are kept. They are
 2. Download this project (**Code ▸ Download ZIP**) and unzip it somewhere permanent.
 3. Double-click `build.cmd`. It downloads a few packages, builds the app, adds a desktop shortcut and starts Wheelhouse.
 
-**ffmpeg isn't included.** Importing CDs and converting songs for the iPod need it; everything else works without it. To make it, see `tools/ffmpeg/build-ffmpeg.sh` and `build-ffmpeg.cmd` (needs [MSYS2](https://www.msys2.org)), then run `build.cmd` again.
+**ffmpeg comes with the installer, but not with the source code.** If you build Wheelhouse yourself, importing CDs and converting songs for the iPod need it; everything else works without it. To make it, see `tools/ffmpeg/build-ffmpeg.sh` and `build-ffmpeg.cmd` (needs [MSYS2](https://www.msys2.org)), then run `build.cmd` again.
 
 If the build fails, `build-log.txt` opens by itself. To update, replace the files and run `build.cmd` again: your library and settings are kept.
 
 ## Your data and privacy
 
-Your library and settings stay on your PC, in `%LOCALAPPDATA%\Wheelhouse`. There is no account and no tracking. Wheelhouse goes online to look up a CD you put in, and when you use a look-up on songs/albums or podcasts. Once a week it asks GitHub whether there is a newer version (**Help ▸ Check for Updates Every Week** turns this off). [NOTICE.md](NOTICE.md) lists every service and what is sent.
+Your library and settings stay on your PC, in `%LOCALAPPDATA%\Wheelhouse`. There is no account and no tracking. Wheelhouse goes online to look up a CD you put in, when you look up a cover, an artist photo or a podcast, and to check and download the shows you subscribe to. Once a week it asks GitHub whether there is a newer version (**Help ▸ Check for Updates Every Week** turns this off). [NOTICE.md](NOTICE.md) lists every service and what is sent.
 
 ## Known limits
 
-- Windows' volume pop-up calls Wheelhouse "Unknown app" until there is an installer.
+- If you build Wheelhouse yourself instead of using the installer, Windows' volume pop-up may call it "Unknown app".
 - Many MP3 files have a small gap at the start and end, so a tiny pause can remain between them. AAC, ALAC and FLAC play truly gapless.
 
 ## For developers
@@ -70,6 +70,6 @@ Your library and settings stay on your PC, in `%LOCALAPPDATA%\Wheelhouse`. There
 
 ## Licence and credits
 
-Wheelhouse is free software under the [GNU GPL, version 3 or later](LICENSE), with no warranty. Its iPod support is ported from [iOpenPod](https://github.com/TheRealSavi/iOpenPod). All credits are in [NOTICE.md](NOTICE.md).
+Wheelhouse is free software under the [GNU GPL, version 3 or later](LICENSE), with no warranty. Its iPod support is ported from [iOpenPod](https://github.com/TheRealSavi/iOpenPod). Album and artist information comes from [MusicBrainz](https://musicbrainz.org) ([support them](https://metabrainz.org/donate)). All credits are in [NOTICE.md](NOTICE.md).
 
 Wheelhouse is not affiliated with or endorsed by Apple. iPod and iTunes are trademarks of Apple Inc.
