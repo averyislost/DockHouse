@@ -389,6 +389,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IReadOnlyList<LibraryQuery.AlbumGroup>? Albums,
         LibraryQuery.BrowserColumns? Columns);
 
+    /// <summary>All that a view's songs depend on. The library's snapshot is another array after every change to it.</summary>
+    private sealed record ViewRequest(
+        IReadOnlyList<Track> Library, string Search,
+        TrackSortColumn Sort = TrackSortColumn.None, bool Ascending = true, string? Genre = null, string? Artist = null, string? Album = null);
+
+    // What Cover Flow and the browser last listed, so switching between them is at once while nothing has changed.
+    private (ViewRequest For, RefreshResult Result)? _lastCoverFlow, _lastBrowser;
+    private RefreshResult? _albumsFrom, _columnsFrom;   // what Albums and the browser's columns were made from
+
     private TaskCompletionSource _refreshDone = CompletedSource();
 
     /// <summary>Completes when the most recent refresh has been applied (used by tests).</summary>
@@ -451,14 +460,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var album = _selectedAlbumItem?.Value;
         var previousAlbumKey = CenterAlbum?.Key;
 
+        var coverFlow = mode == LibraryViewMode.CoverFlow;
+        var request = source.Kind != SourceKind.Music ? null
+            : coverFlow ? new ViewRequest(_library.Snapshot(), search)
+            : new ViewRequest(_library.Snapshot(), search, sortColumn, ascending, genre, artist, album);
         RefreshResult result;
         try
         {
-            result = await Task.Run(() =>
+            if (request is not null && (coverFlow ? _lastCoverFlow : _lastBrowser) is { } last && last.For == request) result = last.Result;
+            else result = await Task.Run(() =>
             {
                 IReadOnlyList<Track> baseList = source.Kind switch
                 {
-                    SourceKind.Music => LibraryQuery.OfKind(_library.Snapshot(), MediaKind.Music),
+                    SourceKind.Music => LibraryQuery.OfKind(request!.Library, MediaKind.Music),
                     SourceKind.RecentlyAdded => LibraryQuery.RecentlyAdded(LibraryQuery.OfKind(_library.Snapshot(), MediaKind.Music)),
                     _ => _library.GetPlaylistTracks(source.PlaylistId),
                 };
@@ -484,6 +498,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         if (version != _refreshVersion) return; // a newer refresh is on its way
+        if (request is not null)
+        {
+            if (coverFlow) _lastCoverFlow = (request, result);
+            else _lastBrowser = (request, result);
+        }
 
         var opening = _openingView;
         _openingView = false;
@@ -491,16 +510,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SetEmptyList(source.Kind, search, result.Tracks.Count);
         if (result.Albums is not null)
         {
-            Albums = result.Albums.Select(a => new AlbumViewModel(a)).ToList();
-            OnPropertyChanged(nameof(MaxCoverFlowIndex));
+            if (!ReferenceEquals(_albumsFrom, result))   // the same albums keep their covers
+            {
+                _albumsFrom = result;
+                Albums = result.Albums.Select(a => new AlbumViewModel(a)).ToList();
+                OnPropertyChanged(nameof(MaxCoverFlowIndex));
+            }
             // Cover Flow opens on the playing album; a refresh keeps the album that is in the middle.
             int Find(string? key) => key is null ? -1 : _albums.ToList().FindIndex(a => a.Key == key);
             var (first, second) = opening ? (NowPlayingTrack?.AlbumKey, previousAlbumKey) : (previousAlbumKey, NowPlayingTrack?.AlbumKey);
             var idx = Find(first);
             if (idx < 0) idx = Find(second);
             _coverFlowIndex = -1; // force change notification
-            CoverFlowIndex = idx >= 0 ? idx : 0;
-            ShowCenterAlbumTracks();
+            CoverFlowIndex = idx >= 0 ? idx : 0;   // lists its songs too
             AnnounceViewMode();
             if (opening) RaiseListOpened();
         }
@@ -509,9 +531,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             if (result.Columns is { } cols)
             {
                 _suppressBrowserRefresh = true;
-                GenreColumn = WithAll(cols.Genres, "Genres");
-                ArtistColumn = WithAll(cols.Artists, "Artists", cols.ArtistCount);
-                AlbumColumn = WithAll(cols.Albums, "Albums", cols.AlbumCount);
+                if (!ReferenceEquals(_columnsFrom, result))
+                {
+                    _columnsFrom = result;
+                    GenreColumn = WithAll(cols.Genres, "Genres");
+                    ArtistColumn = WithAll(cols.Artists, "Artists", cols.ArtistCount);
+                    AlbumColumn = WithAll(cols.Albums, "Albums", cols.AlbumCount);
+                }
                 SelectedGenre = Match(GenreColumn, genre);
                 SelectedArtist = Match(ArtistColumn, artist);
                 SelectedAlbumItem = Match(AlbumColumn, album);

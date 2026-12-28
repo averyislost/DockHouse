@@ -454,17 +454,14 @@ public partial class MainWindow : Window
 
     private (SourceKind?, long, SourceItem?) _pageShown;
 
-    /// <summary>Another page, playlist or view fades in quickly. A playlist list made anew (a rename) is still the same page.</summary>
+    /// <summary>Another page or playlist fades in quickly; Cover Flow ⇄ Browser changes at once. A playlist list made anew (a rename) is still the same page.</summary>
     private void FadeInNewPage(string? changed)
     {
-        if (changed == nameof(MainViewModel.SelectedSource))
-        {
-            var source = _vm.SelectedSource;
-            var page = (source?.Kind, source?.PlaylistId ?? 0L, source?.IsDevice == true ? source : null);
-            if (page == _pageShown) return;
-            _pageShown = page;
-        }
-        else if (changed != nameof(MainViewModel.IsBrowserMode)) return;   // Cover Flow ⇄ Browser, told once the new list is there
+        if (changed != nameof(MainViewModel.SelectedSource)) return;
+        var source = _vm.SelectedSource;
+        var page = (source?.Kind, source?.PlaylistId ?? 0L, source?.IsDevice == true ? source : null);
+        if (page == _pageShown) return;
+        _pageShown = page;
         Motion.FadeIn(MainContent, from: 0.2, ms: 160);
     }
 
@@ -737,9 +734,14 @@ public partial class MainWindow : Window
     /// another part first. The grid itself keeps the last list's position.</summary>
     private void OpenListAt(long? id)
     {
-        FindDescendant<ScrollViewer>(SongGrid)?.ScrollToTop();
+        var scroll = FindDescendant<ScrollViewer>(SongGrid);
+        scroll?.ScrollToTop();
         if (id is null || _vm.Tracks.FirstOrDefault(r => r.Id == id) is not { } row) return;
         SongGrid.SelectedItem = row;
+        // Near the song at once, so the rows at the top aren't drawn first only to be replaced; ScrollIntoView does the rest.
+        var byRow = VirtualizingPanel.GetScrollUnit(SongGrid) == ScrollUnit.Item;
+        var perRow = byRow ? 1 : SongGrid.RowHeight;
+        scroll?.ScrollToVerticalOffset(Math.Max(0, (SongGrid.Items.IndexOf(row) + 1) * perRow - scroll.ViewportHeight));
         SongGrid.UpdateLayout();   // ScrollIntoView waits until after painting unless the list has its rows
         SongGrid.ScrollIntoView(row);
         SongGrid.UpdateLayout();

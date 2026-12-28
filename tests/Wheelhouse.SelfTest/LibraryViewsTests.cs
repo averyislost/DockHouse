@@ -257,6 +257,24 @@ public static class LibraryViewsTests
         vm.SelectedSource = rig.Source(SourceKind.Albums);   // left before the switch was shown
         await vm.WhenRefreshed;
         t.True("switching: leaving Music meanwhile still tells of the mode", songsWhenTold.Count > 0 && vm.IsCoverFlowMode && !vm.ShowBrowser);
+
+        // Switching back is at once while nothing changed: the same albums (their covers stay) and browser columns.
+        vm.ShowCoverFlowCommand.Execute(null);
+        await vm.WhenRefreshed;
+        var (albums, artists) = (vm.Albums, vm.ArtistColumn);
+        vm.ShowBrowserCommand.Execute(null);
+        t.True("switching: the browser is there at once", vm.ShowBrowser && vm.Tracks.Count == 3 && ReferenceEquals(artists, vm.ArtistColumn));
+        vm.ShowCoverFlowCommand.Execute(null);
+        t.True("switching: Cover Flow is there at once", vm.ShowCoverFlow && vm.Tracks.Count == vm.CenterAlbum?.Group.Tracks.Count && ReferenceEquals(albums, vm.Albums));
+        // A change to the library is seen by both.
+        var edited = vm.Albums[0].Group.Tracks[0].Id;
+        rig.Library.Update([edited], track => track.Album = "Renamed");
+        vm.ShowBrowserCommand.Execute(null);
+        await vm.WhenRefreshed;
+        t.True("switching: the browser shows a change made meanwhile", vm.AlbumColumn.Any(a => a.Value == "Renamed"));
+        vm.ShowCoverFlowCommand.Execute(null);
+        await vm.WhenRefreshed;
+        t.True("switching: … and so does Cover Flow", vm.Albums.Any(a => a.Title == "Renamed"));
     }
 
     private static void AlbumTiles(Check t)
