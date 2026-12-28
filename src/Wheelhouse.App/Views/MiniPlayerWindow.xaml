@@ -123,7 +123,7 @@
             <!-- Previous / Play-Pause / Next (the top bar's glass buttons), the volume under them. -->
             <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <c:SkipButton Style="{StaticResource RaisedRoundButton}" Travel="-6" Width="28" Height="28" VerticalAlignment="Center" Command="{Binding PreviousCommand}" IsEnabled="{Binding HasNowPlaying}"
+                    <c:SkipButton Style="{StaticResource RaisedRoundButton}" Travel="-3" Width="28" Height="28" VerticalAlignment="Center" Command="{Binding PreviousCommand}" IsEnabled="{Binding HasNowPlaying}"
                             WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Previous" AutomationProperties.Name="Previous">
                         <Path Data="{StaticResource IconPrevious}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="10" Height="10" Stretch="Uniform" />
                     </c:SkipButton>
@@ -134,7 +134,7 @@
                             <Path Data="{StaticResource IconPause}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="13" Height="13" Stretch="Uniform" />
                         </c:PlayPauseIcon>
                     </Button>
-                    <c:SkipButton Style="{StaticResource RaisedRoundButton}" Travel="6" Width="28" Height="28" VerticalAlignment="Center" Command="{Binding NextCommand}" IsEnabled="{Binding HasNowPlaying}"
+                    <c:SkipButton Style="{StaticResource RaisedRoundButton}" Travel="3" Width="28" Height="28" VerticalAlignment="Center" Command="{Binding NextCommand}" IsEnabled="{Binding HasNowPlaying}"
                             WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Next" AutomationProperties.Name="Next">
                         <Path Data="{StaticResource IconNext}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="10" Height="10" Stretch="Uniform" />
                     </c:SkipButton>

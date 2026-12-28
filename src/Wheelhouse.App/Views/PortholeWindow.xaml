@@ -21,7 +21,7 @@
             <StackPanel>
                 <Grid>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                        <c:SkipButton Style="{StaticResource RaisedRoundButton}" Travel="-6" Width="34" Height="34" VerticalAlignment="Center" Command="{Binding PreviousCommand}" IsEnabled="{Binding HasNowPlaying}"
+                        <c:SkipButton Style="{StaticResource RaisedRoundButton}" Travel="-3" Width="34" Height="34" VerticalAlignment="Center" Command="{Binding PreviousCommand}" IsEnabled="{Binding HasNowPlaying}"
                                 ToolTip="Previous" AutomationProperties.Name="Previous">
                             <Path Data="{StaticResource IconPrevious}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="12" Height="12" Stretch="Uniform" />
                         </c:SkipButton>
@@ -32,7 +32,7 @@
                                 <Path Data="{StaticResource IconPause}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="16" Height="16" Stretch="Uniform" />
                             </c:PlayPauseIcon>
                         </Button>
-                        <c:SkipButton Style="{StaticResource RaisedRoundButton}" Travel="6" Width="34" Height="34" VerticalAlignment="Center" Command="{Binding NextCommand}" IsEnabled="{Binding HasNowPlaying}"
+                        <c:SkipButton Style="{StaticResource RaisedRoundButton}" Travel="3" Width="34" Height="34" VerticalAlignment="Center" Command="{Binding NextCommand}" IsEnabled="{Binding HasNowPlaying}"
                                 ToolTip="Next" AutomationProperties.Name="Next">
                             <Path Data="{StaticResource IconNext}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="12" Height="12" Stretch="Uniform" />
                         </c:SkipButton>
