@@ -40,8 +40,9 @@ public static class FakeIpod
     /// "porthole-full" is that over the whole screen, and writes to the log how smoothly it runs.
     /// "checkup" opens the Library Checkup on the library copy, "checkup-made-up" on a few made-up songs with something wrong (<see cref="CheckupSongs"/>).
     /// "update" is "music" with the message that a (made-up) newer version is out.
+    /// "smart-words" opens New Smart Playlist on the library copy, with the words in WHEELHOUSE_DEBUG_WORDS typed in.
     /// Every practice mode starts in the full window, whatever the real settings say (the switch is saved to the temp ones only).</summary>
-    public static readonly string[] Modes = ["ipod", "ipod-review", "ipod-sync", "ipod-selected", "ipod-overview", "ipod-overview-open", "ipod-unsupported", "ipod-contents", "ipod-backups", "ipod-restore", "music", "update", "recent", "artists", "albums", "genres", "audiobooks", "podcasts", "cd", "cd-play", "cd-import", "cd-cover", "about", "get-info", "equalizer", "mini", "checkup", "checkup-made-up", "porthole", "porthole-full"];
+    public static readonly string[] Modes = ["ipod", "ipod-review", "ipod-sync", "ipod-selected", "ipod-overview", "ipod-overview-open", "ipod-unsupported", "ipod-contents", "ipod-backups", "ipod-restore", "music", "update", "recent", "artists", "albums", "genres", "audiobooks", "podcasts", "cd", "cd-play", "cd-import", "cd-cover", "about", "get-info", "equalizer", "mini", "checkup", "checkup-made-up", "porthole", "porthole-full", "smart-words"];
 
     /// <summary>The practice CD's converter: the usual one, else the copy in the project's tools\ffmpeg (build.cmd puts
     /// it beside the app, a Debug build doesn't). Null when neither is there: Import is then off with its reason.</summary>

@@ -45,7 +45,7 @@ public static partial class IpodSyncPlanner
         var ticked = selection.PlaylistIds.ToHashSet();
         var playlists = library.Playlists.Where(p => mode == IpodSyncMode.EntireLibrary || ticked.Contains(p.Id)).ToList();
         var members = playlists.ToDictionary(p => p.Id,
-            p => (IReadOnlyList<long>)library.GetPlaylistTracks(p.Id, new Random((int)p.Id)).Select(t => t.Id).ToList());
+            p => (IReadOnlyList<long>)library.GetPlaylistTracks(p.Id).Select(t => t.Id).ToList());
         return (playlists, members);
     }
 

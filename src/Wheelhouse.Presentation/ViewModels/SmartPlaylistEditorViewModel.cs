@@ -77,6 +77,10 @@ public sealed class SmartRuleRowViewModel : ObservableObject
         new(SmartOperator.NotInTheLastDays, "is not in the last"),
     };
 
+    private static readonly Choice<SmartOperator>[] ListOps = { new(SmartOperator.IsAnyOf, "is any of"), new(SmartOperator.IsNoneOf, "is none of") };
+    private static readonly Choice<SmartOperator>[] NameListOps = [.. TextOps, .. ListOps];
+    private static readonly Choice<SmartOperator>[] YearOps = [.. NumberOps, .. ListOps];
+
     private static readonly Choice<SmartOperator>[] YesNoOps = { new(SmartOperator.Is, "is") };
 
     private Choice<SmartField> _field;
@@ -95,7 +99,7 @@ public sealed class SmartRuleRowViewModel : ObservableObject
         _values = values;
         rule ??= new SmartRule(SmartField.Artist, SmartOperator.Contains, "");
         _field = FieldChoices.FirstOrDefault(f => f.Value == rule.Field) ?? FieldChoices[1];
-        Operators = OperatorsFor(Kind);
+        Operators = OperatorsFor(_field.Value);
         _operator = Operators.FirstOrDefault(o => o.Value == rule.Operator) ?? Operators[0];
         _stars = StarChoices[4];
         _yesNo = YesNoChoices[0];
@@ -116,7 +120,7 @@ public sealed class SmartRuleRowViewModel : ObservableObject
             if (Kind != oldKind)
             {
                 // Different kind of value: offer the matching conditions and a sensible starting value.
-                Operators = OperatorsFor(Kind);
+                Operators = OperatorsFor(value.Value);
                 _operator = Kind switch
                 {
                     RuleValueKind.Number or RuleValueKind.Stars or RuleValueKind.Minutes => Operators.First(o => o.Value == SmartOperator.AtLeast),
@@ -129,6 +133,17 @@ public sealed class SmartRuleRowViewModel : ObservableObject
                     RuleValueKind.Minutes => "5",
                     _ => "",
                 };
+                OnPropertyChanged(nameof(Operators));
+            }
+            else if (!ReferenceEquals(Operators, OperatorsFor(value.Value)))
+            {
+                // The same kind of value, but only Genre, Artist and Year have "is any of".
+                Operators = OperatorsFor(value.Value);
+                if (!Operators.Contains(_operator))
+                {
+                    _operator = Operators[0];
+                    if (Kind == RuleValueKind.Number && !IsValid) _text = "1";
+                }
                 OnPropertyChanged(nameof(Operators));
             }
             Suggestions = Array.Empty<string>();
@@ -189,7 +204,7 @@ public sealed class SmartRuleRowViewModel : ObservableObject
     {
         value ??= _selectedSuggestion ?? (_suggestions.Count > 0 ? _suggestions[0] : null);
         if (value is null) return;
-        _text = value;
+        _text = IsList && _text.LastIndexOf(';') is >= 0 and var end ? _text[..(end + 1)] + " " + value : value;
         OnPropertyChanged(nameof(Text)); Notify();
         Suggestions = Array.Empty<string>();
         ShowSuggestions = false;
@@ -213,7 +228,9 @@ public sealed class SmartRuleRowViewModel : ObservableObject
 
     private void UpdateSuggestions()
     {
-        var list = Kind == RuleValueKind.Text && _values is not null ? Suggest(_values(_field.Value), _text) : Array.Empty<string>();
+        IReadOnlyList<string> list = Kind != RuleValueKind.Text || _values is null ? []
+            : IsList ? Suggest(_values(_field.Value).SelectMany(SmartPlaylistEvaluator.Names).Distinct(StringComparer.OrdinalIgnoreCase), _text[(_text.LastIndexOf(';') + 1)..])
+            : Suggest(_values(_field.Value), _text);
         Suggestions = list;
         SelectedSuggestion = list.Count > 0 ? list[0] : null;
         ShowSuggestions = list.Count > 0;
@@ -270,6 +287,11 @@ public sealed class SmartRuleRowViewModel : ObservableObject
 
     public RuleValueKind Kind => KindOf(_field.Value);
 
+    /// <summary>"is any of" and "is none of": several names or years, with semicolons between them.</summary>
+    public bool IsList => _operator.Value is SmartOperator.IsAnyOf or SmartOperator.IsNoneOf;
+
+    public string? ValueHint => !IsList ? null : _field.Value == SmartField.Year ? "Years or ranges, for example 1970-1979; 1994" : "Several, with semicolons between them: Rock; Metal";
+
     public bool ShowsTextBox => Kind is RuleValueKind.Text or RuleValueKind.Number or RuleValueKind.Days or RuleValueKind.Minutes;
     public bool ShowsStars => Kind == RuleValueKind.Stars;
     public bool ShowsYesNo => Kind == RuleValueKind.YesNo;
@@ -284,6 +306,7 @@ public sealed class SmartRuleRowViewModel : ObservableObject
 
     public bool IsValid => Kind switch
     {
+        RuleValueKind.Number when IsList => SmartPlaylistEvaluator.YearRanges(_text) is not null,
         RuleValueKind.Number => int.TryParse(_text.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out var n) && n >= 0,
         RuleValueKind.Days => int.TryParse(_text.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out var d) && d > 0,
         RuleValueKind.Minutes => double.TryParse(_text.Trim(), NumberStyles.Float, CultureInfo.CurrentCulture, out var m) && m >= 0,
@@ -294,6 +317,7 @@ public sealed class SmartRuleRowViewModel : ObservableObject
     {
         var value = Kind switch
         {
+            _ when IsList => _text,
             RuleValueKind.Stars => _stars.Value.ToString(CultureInfo.InvariantCulture),
             RuleValueKind.YesNo => _yesNo.Value ? "true" : "false",
             RuleValueKind.Minutes => double.TryParse(_text.Trim(), NumberStyles.Float, CultureInfo.CurrentCulture, out var m)
@@ -315,8 +339,10 @@ public sealed class SmartRuleRowViewModel : ObservableObject
         _ => RuleValueKind.Text,
     };
 
-    private static IReadOnlyList<Choice<SmartOperator>> OperatorsFor(RuleValueKind kind) => kind switch
+    private static IReadOnlyList<Choice<SmartOperator>> OperatorsFor(SmartField field) => KindOf(field) switch
     {
+        _ when field == SmartField.Year => YearOps,
+        _ when field is SmartField.Genre or SmartField.Artist => NameListOps,
         RuleValueKind.Number or RuleValueKind.Stars or RuleValueKind.Minutes => NumberOps,
         RuleValueKind.Days => DateOps,
         RuleValueKind.YesNo => YesNoOps,
@@ -355,7 +381,7 @@ public sealed class SmartRuleRowViewModel : ObservableObject
 /// The smart playlist editor: name, match all/any, rule rows, an optional limit, and a live count of
 /// matching songs (worked out in the background, newest result wins).
 /// </summary>
-public sealed class SmartPlaylistEditorViewModel : ObservableObject
+public sealed partial class SmartPlaylistEditorViewModel : ObservableObject
 {
     public static IReadOnlyList<Choice<bool>> MatchChoices { get; } = new Choice<bool>[] { new(true, "all"), new(false, "any") };
 
@@ -381,22 +407,24 @@ public sealed class SmartPlaylistEditorViewModel : ObservableObject
     private int _countVersion;
     private volatile Dictionary<SmartField, string[]>? _knownValues;
 
-    public SmartPlaylistEditorViewModel(MusicLibrary library, IUiServices ui, string name, SmartRules? rules, bool isNew)
+    public SmartPlaylistEditorViewModel(MusicLibrary library, IUiServices ui, string name, SmartRules? rules, bool isNew, string? words = null)
     {
         _library = library;
         _ui = ui;
-        _name = name;
+        _name = _firstName = name;
+        _words = words ?? "";
         IsNew = isNew;
         rules ??= new SmartRules { Rules = { new SmartRule(SmartField.Artist, SmartOperator.Contains, "") } };
         _match = MatchChoices[rules.MatchAll ? 0 : 1];
-        _limitEnabled = rules.Limit is > 0;
-        _limitText = (rules.Limit is > 0 ? rules.Limit.Value : 25).ToString(CultureInfo.CurrentCulture);
+        _limitEnabled = rules.Limit is > 0 || rules.LimitMinutes is > 0;
+        _limitText = "25";
         _limitOrder = LimitOrderChoices.FirstOrDefault(c => c.Value == rules.LimitOrder) ?? LimitOrderChoices[0];
         Rules = new ObservableCollection<SmartRuleRowViewModel>();
         foreach (var r in rules.Rules) AddRow(new SmartRuleRowViewModel(r, KnownValues));
         if (Rules.Count == 0) AddRow(new SmartRuleRowViewModel(null, KnownValues));
         // Collect each text field's distinct values in the background, for autocomplete.
         Task.Run(() => _knownValues = CollectValues(_library.Snapshot()));
+        _names = Task.Run(() => new PlaylistNames(LibraryQuery.OfKind(_library.Snapshot(), MediaKind.Music)));
 
         AddRuleCommand = new RelayCommand(p =>
         {
@@ -409,12 +437,18 @@ public sealed class SmartPlaylistEditorViewModel : ObservableObject
         });
         RemoveRuleCommand = new RelayCommand(p =>
         {
-            if (p is not SmartRuleRowViewModel row || Rules.Count <= 1) return;
-            row.Changed -= OnRowChanged;
-            Rules.Remove(row);
+            if (p is not SmartRuleRowViewModel row || !CanRemoveRules) return;
+            RemoveByHand(row);
             Recount();
         });
+        if (_limitEnabled)
+        {
+            _applying = true;
+            ShowLimit(rules.Limit, rules.LimitMinutes);
+            _applying = false;
+        }
         Recount();
+        if (HasWords) _ = RecogniseAsync();
     }
 
     public bool IsNew { get; }
@@ -427,6 +461,7 @@ public sealed class SmartPlaylistEditorViewModel : ObservableObject
         set
         {
             if (!Set(ref _name, value)) return;
+            _nameByHand |= !_applying;
             OnPropertyChanged(nameof(CanSave));
         }
     }
@@ -443,7 +478,8 @@ public sealed class SmartPlaylistEditorViewModel : ObservableObject
 
     public ObservableCollection<SmartRuleRowViewModel> Rules { get; }
 
-    public bool CanRemoveRules => Rules.Count > 1;
+    /// <summary>One row always stays. With words the last one can go too: an empty one takes its place.</summary>
+    public bool CanRemoveRules => Rules.Count > 1 || HasWords;
 
     public bool LimitEnabled
     {
@@ -451,6 +487,8 @@ public sealed class SmartPlaylistEditorViewModel : ObservableObject
         set
         {
             if (!Set(ref _limitEnabled, value)) return;
+            _limitByHand |= !_applying;
+            OnPropertyChanged(nameof(LimitValid));
             OnPropertyChanged(nameof(CanSave));
             Recount();
         }
@@ -462,6 +500,7 @@ public sealed class SmartPlaylistEditorViewModel : ObservableObject
         set
         {
             if (!Set(ref _limitText, value)) return;
+            _limitByHand |= !_applying;
             OnPropertyChanged(nameof(LimitValid));
             OnPropertyChanged(nameof(CanSave));
             Recount();
@@ -476,18 +515,21 @@ public sealed class SmartPlaylistEditorViewModel : ObservableObject
         set
         {
             if (value is null || !Set(ref _limitOrder, value)) return;
+            _orderByHand |= !_applying;
             Recount();
         }
     }
 
-    /// <summary>"Currently matches 1,234 songs".</summary>
+    /// <summary>"Currently matches 1,234 songs", or with words what the playlist takes of them (<see cref="CountText"/>).</summary>
     public string MatchText
     {
         get => _matchText;
         private set => Set(ref _matchText, value);
     }
 
-    public bool CanSave => _name.Trim().Length > 0 && Rules.All(r => r.IsValid) && LimitValid;
+    /// <summary>A playlist from words is picked when it is saved: not before the words are read and some song fits them.</summary>
+    public bool CanSave => _name.Trim().Length > 0 && Rules.All(r => r.IsValid) && LimitValid
+        && (!HasWords || !_reading && _taken > 0 && ChoosesSongs);
 
     public RelayCommand AddRuleCommand { get; }
     public RelayCommand RemoveRuleCommand { get; }
@@ -495,8 +537,9 @@ public sealed class SmartPlaylistEditorViewModel : ObservableObject
     public SmartRules ToRules() => new()
     {
         MatchAll = _match.Value,
-        Rules = Rules.Select(r => r.ToRule()).ToList(),
-        Limit = _limitEnabled ? ParseLimit() : null,
+        Rules = Rules.Where(r => !HasWords || !IsBlank(r)).Select(r => r.ToRule()).ToList(),
+        Limit = _limitEnabled && _limitUnit.Value == ViewModels.LimitUnit.Songs ? ParseLimit() : null,
+        LimitMinutes = _limitEnabled && _limitUnit.Value != ViewModels.LimitUnit.Songs ? ParseLimit() : null,
         LimitOrder = _limitOrder.Value,
     };
 
@@ -536,9 +579,6 @@ public sealed class SmartPlaylistEditorViewModel : ObservableObject
         for (var i = 0; i < 200 && _knownValues is null; i++) await Task.Delay(10);
     }
 
-    private int? ParseLimit() =>
-        int.TryParse(_limitText.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out var n) && n > 0 ? n : null;
-
     private void AddRow(SmartRuleRowViewModel row, int? index = null)
     {
         row.Changed += OnRowChanged;
@@ -549,6 +589,7 @@ public sealed class SmartPlaylistEditorViewModel : ObservableObject
 
     private void OnRowChanged(object? sender, EventArgs e)
     {
+        if (sender is SmartRuleRowViewModel row) TakeOver(row);
         OnPropertyChanged(nameof(CanSave));
         Recount();
     }
@@ -556,6 +597,8 @@ public sealed class SmartPlaylistEditorViewModel : ObservableObject
     /// <summary>Counts matching songs off the UI thread, a moment after the last change.</summary>
     private void Recount()
     {
+        if (_applying) return;   // once, at the end
+        _taken = null;
         OnPropertyChanged(nameof(CanRemoveRules));
         OnPropertyChanged(nameof(CanSave));
         if (!Rules.All(r => r.IsValid) || !LimitValid)
@@ -564,17 +607,30 @@ public sealed class SmartPlaylistEditorViewModel : ObservableObject
             MatchText = "Fix the highlighted value to see matches";
             return;
         }
+        if (HasWords && !ChoosesSongs)
+        {
+            _countVersion++;
+            MatchText = "Nothing to choose songs by yet";   // not "3,839 songs match": Create is off
+            return;
+        }
         var version = ++_countVersion;
         var rules = ToRules();
+        var words = HasWords;
         Task.Run(async () =>
         {
             await Task.Delay(150).ConfigureAwait(false);
             if (version != Volatile.Read(ref _countVersion)) return;
             var tracks = Core.Library.LibraryQuery.OfKind(_library.Snapshot(), MediaKind.Music);   // as the playlist itself
-            var count = SmartPlaylistEvaluator.Evaluate(tracks, rules, DateTime.UtcNow).Count;
+            var now = DateTime.UtcNow;
+            var taken = SmartPlaylistEvaluator.Evaluate(tracks, rules, now);
+            var matches = words || rules.LimitMinutes is not null ? SmartPlaylistEvaluator.Evaluate(tracks, new SmartRules { MatchAll = rules.MatchAll, Rules = rules.Rules }, now) : taken;
+            var text = CountText(matches, taken, rules, words);
             _ui.Post(() =>
             {
-                if (version == _countVersion) MatchText = $"Currently matches {TimeFormat.Count(count, "song", "songs")}";
+                if (version != _countVersion) return;
+                _taken = taken.Count;
+                MatchText = text;
+                OnPropertyChanged(nameof(CanSave));
             });
         });
     }
@@ -582,6 +638,7 @@ public sealed class SmartPlaylistEditorViewModel : ObservableObject
     /// <summary>For tests: waits until the background count has finished.</summary>
     public async Task WaitForCountAsync()
     {
+        for (var i = 0; i < 200 && _reading; i++) await Task.Delay(20);
         for (var i = 0; i < 100 && (_matchText == "Counting…" || _matchText.Length == 0); i++) await Task.Delay(20);
         await Task.Delay(250);
     }

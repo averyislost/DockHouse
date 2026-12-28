@@ -69,7 +69,7 @@ public static class IpodSyncSelection
 
     /// <summary>A playlist's songs. Smart playlists are evaluated now, with a seed from the id so "random" limits repeat.</summary>
     private static IReadOnlyList<Track> PlaylistTracks(MusicLibrary library, long id) =>
-        library.GetPlaylistTracks(id, new Random((int)id));
+        library.GetPlaylistTracks(id);
 
     /// <summary>The picker lists, each sorted by label, with ticks taken from <paramref name="sel"/>.</summary>
     public static IpodPickerRows PickerRows(MusicLibrary library, IpodSelection sel)

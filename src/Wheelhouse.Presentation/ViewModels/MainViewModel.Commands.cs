@@ -97,6 +97,7 @@ public sealed partial class MainViewModel
     public RelayCommand ToggleSmoothScrollingCommand { get; private set; } = null!;
     public RelayCommand NewSmartPlaylistCommand { get; private set; } = null!;
     public RelayCommand EditSmartPlaylistCommand { get; private set; } = null!;
+    public RelayCommand NewMixCommand { get; private set; } = null!;
     public RelayCommand NextCommand { get; private set; } = null!;
     public RelayCommand PreviousCommand { get; private set; } = null!;
     public RelayCommand ToggleShuffleCommand { get; private set; } = null!;
@@ -185,6 +186,7 @@ public sealed partial class MainViewModel
         NewPlaylistFromSelectionCommand = new RelayCommand(() => NewPlaylist("Untitled Playlist", SelectedTrackList().Select(t => t.Id).ToList()));
         NewSmartPlaylistCommand = new RelayCommand(NewSmartPlaylist);
         EditSmartPlaylistCommand = new RelayCommand(p => EditSmartPlaylist(p as SourceItem ?? _selectedSource));
+        NewMixCommand = new RelayCommand(p => _ = NewMixAsync(p as SourceItem ?? _selectedSource));
         AddToPlaylistCommand = new RelayCommand(p =>
         {
             if (p is not SourceItem { CanAcceptSongs: true } target) return;
@@ -330,9 +332,36 @@ public sealed partial class MainViewModel
     {
         var editor = new SmartPlaylistEditorViewModel(_library, _ui, "Untitled Smart Playlist", null, isNew: true);
         if (!_ui.ShowSmartPlaylistEditor(editor)) return;
-        var playlist = _library.CreatePlaylist(editor.Name.Trim(), editor.ToRules());
-        var item = Playlists.FirstOrDefault(p => p.PlaylistId == playlist.Id);
-        if (item is not null) SelectedSource = item;
+        var (name, rules, words) = (editor.Name.Trim(), editor.ToRules(), editor.WordsToSave);
+        OffThread(words is not null, () => _library.CreatePlaylist(name, rules, words), playlist =>
+        {
+            var item = Playlists.FirstOrDefault(p => p.PlaylistId == playlist.Id);
+            if (item is not null) SelectedSource = item;
+        });
+    }
+
+    /// <summary>Picking songs goes through the whole library, so a playlist from words is made off the UI thread.</summary>
+    private void OffThread<T>(bool off, Func<T> work, Action<T> then)
+    {
+        if (!off) { then(work()); return; }
+        _ = Task.Run(() =>
+        {
+            var result = work();
+            _ui.Post(() => then(result));   // after the library's own events, which are posted too
+        });
+    }
+
+    /// <summary>Whether New Mix would change anything: a playlist that stays put, or one with a random limit.</summary>
+    public bool HasNewMix(SourceItem? item) => item is { IsSmart: true } && _library.Playlists.FirstOrDefault(p => p.Id == item.PlaylistId)?.HasMixes == true;
+
+    /// <summary>The New Mix button beside the playlist's name.</summary>
+    public bool ShowNewMix => HasNewMix(_selectedSource);
+
+    private async Task NewMixAsync(SourceItem? item)
+    {
+        if (!HasNewMix(item)) return;
+        if (!await Task.Run(() => _library.NewMix(item!.PlaylistId)))
+            _ui.ShowError("No other songs to choose from", $"No song in your library fits \u201c{item!.Name}\u201d any more, so it stays as it is. You can change its rules with Edit Smart Playlist\u2026");
     }
 
     private void EditSmartPlaylist(SourceItem? item)
@@ -340,11 +369,15 @@ public sealed partial class MainViewModel
         if (item is not { IsSmart: true }) return;
         var playlist = _library.Playlists.FirstOrDefault(p => p.Id == item.PlaylistId);
         if (playlist is null) return;
-        var editor = new SmartPlaylistEditorViewModel(_library, _ui, playlist.Name, playlist.Rules, isNew: false);
+        var editor = new SmartPlaylistEditorViewModel(_library, _ui, playlist.Name, playlist.Rules, isNew: false, playlist.Words);
         if (!_ui.ShowSmartPlaylistEditor(editor)) return;
-        _library.SetSmartRules(playlist.Id, editor.ToRules());
-        if (editor.Name.Trim() != playlist.Name) _library.RenamePlaylist(playlist.Id, editor.Name);
-        if (_selectedSource?.PlaylistId == playlist.Id) ScheduleRefresh(TimeSpan.Zero);
+        var (name, before, rules, words) = (editor.Name.Trim(), playlist.Name, editor.ToRules(), editor.WordsToSave);
+        OffThread(words is not null, () =>
+        {
+            _library.SetSmartRules(playlist.Id, rules, words);
+            if (name != before) _library.RenamePlaylist(playlist.Id, name);
+            return true;
+        }, _ => { if (_selectedSource?.PlaylistId == playlist.Id) ScheduleRefresh(TimeSpan.Zero); });
     }
 
     /// <summary>Asks for a name, then makes a playlist of these songs and opens it.</summary>

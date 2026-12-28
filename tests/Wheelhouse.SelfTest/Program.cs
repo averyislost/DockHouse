@@ -379,7 +379,7 @@ t.Equal("Not Played in 6 Months: rated, never played", mp3.Id, library.GetPlayli
 var custom = new SmartRules { MatchAll = false, Rules = { new SmartRule(SmartField.Format, SmartOperator.Is, "FLAC"), new SmartRule(SmartField.Genre, SmartOperator.Is, "Pop") } };
 t.Equal("match-any rules", 5, SmartPlaylistEvaluator.Evaluate(all, custom, DateTime.UtcNow).Count);
 var limited = new SmartRules { Rules = { new SmartRule(SmartField.Duration, SmartOperator.AtLeast, "1") }, Limit = 3, LimitOrder = SmartLimitOrder.Random };
-t.Equal("limit applies", 3, SmartPlaylistEvaluator.Evaluate(all, limited, DateTime.UtcNow, new Random(1)).Count);
+t.Equal("limit applies", 3, SmartPlaylistEvaluator.Evaluate(all, limited, DateTime.UtcNow, 1).Count);
 
 // Regular playlist
 var mix = library.CreatePlaylist("Road Trip");

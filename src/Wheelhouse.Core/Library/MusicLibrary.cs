@@ -251,12 +251,14 @@ public sealed class MusicLibrary : IDisposable
 
     // ---------- Playlists ----------
 
-    public Playlist CreatePlaylist(string name, SmartRules? rules = null)
+    /// <param name="words">The description it was made from: its songs are picked now and stay (<see cref="NewMix"/>).</param>
+    public Playlist CreatePlaylist(string name, SmartRules? rules = null, string? words = null)
     {
         Playlist p;
         lock (_lock)
         {
-            p = new Playlist { Id = _data.NextId++, Name = UniquePlaylistName(name), IsSmart = rules is not null, Rules = rules };
+            p = new Playlist { Id = _data.NextId++, Name = UniquePlaylistName(name), IsSmart = rules is not null, Rules = rules, Words = rules is null ? null : words };
+            if (p.StaysPut) p.TrackIds = Pick(p, null);
             _data.Playlists.Add(p);
             MarkChanged();
         }
@@ -283,7 +285,7 @@ public sealed class MusicLibrary : IDisposable
     public void RemoveFromPlaylist(long playlistId, IEnumerable<long> trackIds)
     {
         var set = trackIds.ToHashSet();
-        EditPlaylist(playlistId, p => p.TrackIds.RemoveAll(set.Contains));
+        EditPlaylist(playlistId, p => { if (!p.IsSmart) p.TrackIds.RemoveAll(set.Contains); });
     }
 
     /// <summary>
@@ -319,15 +321,46 @@ public sealed class MusicLibrary : IDisposable
         return true;
     }
 
-    public void SetSmartRules(long playlistId, SmartRules rules) => EditPlaylist(playlistId, p => { p.IsSmart = true; p.Rules = rules; });
+    /// <summary>New rules for a smart playlist. One made from words gets a new mix only if they changed; without words it updates by itself.</summary>
+    public void SetSmartRules(long playlistId, SmartRules rules, string? words = null) => EditPlaylist(playlistId, p =>
+    {
+        var same = p.StaysPut && rules.SameAs(p.Rules);
+        (p.IsSmart, p.Rules, p.Words) = (true, rules, words);
+        if (words is null) p.TrackIds = [];
+        else if (!same) p.TrackIds = Pick(p, null);
+    });
 
-    /// <summary>Resolves a playlist to tracks (evaluating rules for smart playlists).</summary>
-    public IReadOnlyList<Track> GetPlaylistTracks(long playlistId, Random? random = null)
+    /// <summary>Other songs for a smart playlist, as far as there are any. False, and nothing changes, if no song fits its rules any more.
+    /// Off the UI thread: it goes through the whole library.</summary>
+    public bool NewMix(long playlistId)
+    {
+        lock (_lock)
+        {
+            var p = _data.Playlists.FirstOrDefault(x => x.Id == playlistId);
+            if (p is not { IsSmart: true, Rules: not null }) return false;
+            p.Mix++;
+            if (p.StaysPut)
+            {
+                var songs = Pick(p, p.TrackIds.ToHashSet());
+                if (songs.Count == 0) { p.Mix--; return false; }
+                p.TrackIds = songs;
+            }
+            MarkChanged();
+        }
+        Raise(LibraryChangeKind.PlaylistsChanged);
+        return true;
+    }
+
+    private List<long> Pick(Playlist p, IReadOnlySet<long>? last) =>
+        SmartPlaylistEvaluator.Evaluate(_data.Tracks.Where(t => t.IsMusic), p.Rules!, DateTime.UtcNow, SmartPlaylistEvaluator.Seed(p), last).Select(t => t.Id).ToList();
+
+    /// <summary>Resolves a playlist to tracks (a smart playlist's rules, unless its songs stay put). Everyone gets the same songs: the screen, the player and the iPod.</summary>
+    public IReadOnlyList<Track> GetPlaylistTracks(long playlistId)
     {
         Playlist? p;
         lock (_lock) p = _data.Playlists.FirstOrDefault(x => x.Id == playlistId);
         if (p is null) return Array.Empty<Track>();
-        if (p.IsSmart && p.Rules is not null) return SmartPlaylistEvaluator.Evaluate(LibraryQuery.OfKind(Snapshot(), MediaKind.Music), p.Rules, DateTime.UtcNow, random);
+        if (p.IsSmart && !p.StaysPut && p.Rules is not null) return SmartPlaylistEvaluator.Evaluate(LibraryQuery.OfKind(Snapshot(), MediaKind.Music), p.Rules, DateTime.UtcNow, SmartPlaylistEvaluator.Seed(p));
         lock (_lock) return p.TrackIds.Select(id => _byId.TryGetValue(id, out var t) ? t : null).OfType<Track>().ToArray();
     }
 
@@ -387,7 +420,7 @@ public sealed class MusicLibrary : IDisposable
                 Version = _data.Version,
                 NextId = _data.NextId,
                 Tracks = _data.Tracks.Select(t => t.Clone()).ToList(),
-                Playlists = _data.Playlists.Select(p => new Playlist { Id = p.Id, Name = p.Name, IsSmart = p.IsSmart, Rules = p.Rules, TrackIds = p.TrackIds.ToList() }).ToList(),
+                Playlists = _data.Playlists.Select(p => new Playlist { Id = p.Id, Name = p.Name, IsSmart = p.IsSmart, Rules = p.Rules, Words = p.Words, Mix = p.Mix, TrackIds = p.TrackIds.ToList() }).ToList(),
                 WatchFolders = _data.WatchFolders.ToList(),
             };
         }

@@ -277,13 +277,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public EmptyList? EmptyList { get => _emptyList; private set => Set(ref _emptyList, value); }
 
     private void SetEmptyList(SourceKind source, string search, int songs) =>
-        EmptyList = songs > 0 || _library.Count == 0 ? null : EmptyList.For(source, search);
+        EmptyList = songs > 0 || _library.Count == 0 ? null
+            : EmptyList.For(source, search, source == SourceKind.SmartPlaylist && _library.Playlists.FirstOrDefault(p => p.Id == _selectedSource?.PlaylistId)?.StaysPut == true);
 
     private void DoEmptyListAction()
     {
         switch (EmptyList?.Action)
         {
             case EmptyListAction.ClearSearch: SearchText = ""; break;
+            case EmptyListAction.NewMix: NewMixCommand.Execute(null); break;
             case EmptyListAction.EditRules: EditSmartPlaylistCommand.Execute(null); break;
             case EmptyListAction.AddFolder: AddMusicFolderCommand.Execute(null); break;
         }
@@ -573,6 +575,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             {
                 case LibraryChangeKind.PlaylistsChanged:
                     RebuildPlaylists();
+                    OnPropertyChanged(nameof(ShowNewMix));   // its rules may be others now
                     if (IsPlaylistSource) ScheduleRefresh(TimeSpan.FromMilliseconds(100));
                     break;
                 case LibraryChangeKind.StatsUpdated:

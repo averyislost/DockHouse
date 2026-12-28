@@ -152,6 +152,7 @@ public static class IpodTests
         PracticeModeTests.Run(t);
         MenuStateTests.Run(t);
         SavedFilesTests.Run(t);          // files saved by earlier versions still open
+        PlaylistWordsTests.RunAsync(t).GetAwaiter().GetResult();   // playlists from a description
         SongFileTests.Run(t);            // Apple Lossless files Windows refuses
         FinishingTouchesTests.Run(t);   // the list fits the window, the counts agree, empty lists, missing covers
         SmoothScrollingTests.Run(t);

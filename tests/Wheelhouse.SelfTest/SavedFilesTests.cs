@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Wheelhouse.Core.Library;
+using Wheelhouse.Core.Models;
 using Wheelhouse.Core.Podcasts;
 using Wheelhouse.IPod.Device;
 using Wheelhouse.Presentation.ArtistPhotos;
@@ -10,7 +11,7 @@ namespace Wheelhouse.SelfTest;
 
 /// <summary>
 /// Files saved by earlier versions still open with everything in them. Fixtures/Saved/first is from the first build, 0.7.0 from the first
-/// release; both are made up, with every field filled in. Never change them to make a check pass: people have files like these. Add a folder when a
+/// release, words from the first build with playlists from a description; all are made up, with every field filled in. Never change them to make a check pass: people have files like these. Add a folder when a
 /// later version saves something new.
 /// </summary>
 public static class SavedFilesTests
@@ -23,7 +24,7 @@ public static class SavedFilesTests
         var temp = Directory.CreateTempSubdirectory("wheelhouse-saved-").FullName;
         try
         {
-            foreach (var version in new[] { "first", "0.7.0" })
+            foreach (var version in new[] { "first", "0.7.0", "words" })
             {
                 var from = Path.Combine(temp, version);
                 var to = Path.Combine(temp, version + " again");
@@ -42,6 +43,9 @@ public static class SavedFilesTests
                 t.True($"saved by {version}: songs and playlists are in the library, and an older one is reread once",
                     library.Snapshot() is [{ Rating: 80, PlayCount: > 0 }, _] && library.Playlists.Count >= 2 && library.NeedsFullReread == (version == "first"));
                 if (version == "first") continue;
+                if (version == "words")
+                    t.True("saved by words: the description, its songs and its limit", library.Playlists.Last() is { StaysPut: true, Mix: 3, TrackIds.Count: 2, Words: "90 minutes of rock, no 80s", Rules: { LimitMinutes: 90, Limit: null } r }
+                        && r.Rules.Select(x => x.Operator).SequenceEqual([SmartOperator.IsAnyOf, SmartOperator.IsNoneOf]));
 
                 t.True($"saved by {version}: the columns", settings.SongListColumns is { } columns && columns.Any(c => c is { Id: "genre", Visible: true, Width: 150 })
                     && columns.Any(c => c is { Id: "composer", Visible: true, Width: 120 }));

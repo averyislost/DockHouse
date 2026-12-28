@@ -1,0 +1,9 @@
+{
+  "some artist": {
+    "File": "photo.jpg",
+    "Author": "A Photographer",
+    "License": "CC0",
+    "Page": "https://example.org/photo",
+    "Chosen": true
+  }
+}

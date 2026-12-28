@@ -14,6 +14,14 @@ public partial class SmartPlaylistWindow : Window
         SourceInitialized += (_, _) => Interop.NativeMethods.SetDarkTitleBar(this, App.IsDark);
         Loaded += (_, _) =>
         {
+            if (DataContext is SmartPlaylistEditorViewModel { IsNew: true } vm)
+            {
+                WordsBox.Focus();
+#if DEBUG
+                if (App.IsPracticeMode && Environment.GetEnvironmentVariable("WHEELHOUSE_DEBUG_WORDS") is { } words) vm.Words = words;
+#endif
+                return;
+            }
             NameBox.Focus();
             NameBox.SelectAll();
         };

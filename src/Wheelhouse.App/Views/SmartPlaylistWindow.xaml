@@ -54,13 +54,23 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
+        <!-- Describe your playlist: fills in everything below -->
+        <StackPanel Margin="0,0,0,18">
+            <TextBlock Text="Describe your playlist" FontWeight="SemiBold" Margin="0,0,0,6" />
+            <TextBox x:Name="WordsBox" Style="{StaticResource FieldBox}" Height="38" FontSize="14" MaxLength="500" AutomationProperties.Name="Describe your playlist"
+                     Tag="90 minutes of upbeat 90s music, nothing I've heard this month" Text="{Binding Words, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock Text="{Binding WordsNote}" TextWrapping="Wrap" FontSize="12" Margin="2,6,0,0" Foreground="{DynamicResource WarningText}"
+                       AutomationProperties.LiveSetting="Polite" Visibility="{Binding HasWordsNote, Converter={StaticResource BoolToVis}}" />
+        </StackPanel>
+
         <!-- Name -->
-        <Grid>
+        <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -72,14 +82,14 @@
         </Grid>
 
         <!-- Match all/any -->
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,18,0,10">
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,18,0,10">
             <TextBlock Text="Match" VerticalAlignment="Center" Margin="0,0,8,0" />
             <ComboBox Width="80" ItemsSource="{x:Static vm:SmartPlaylistEditorViewModel.MatchChoices}" SelectedItem="{Binding Match}" />
             <TextBlock Text="of the following rules:" VerticalAlignment="Center" Margin="8,0,0,0" />
         </StackPanel>
 
         <!-- Rules -->
-        <Border Grid.Row="2" Background="{DynamicResource PanelBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+        <Border Grid.Row="3" Background="{DynamicResource PanelBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                 CornerRadius="10" Padding="14,10">
             <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="360">
                 <ItemsControl ItemsSource="{Binding Rules}">
@@ -100,7 +110,7 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBox x:Name="ValueBox" Style="{StaticResource RuleValueBox}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
+                                    <TextBox x:Name="ValueBox" Style="{StaticResource RuleValueBox}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Tag="{Binding ValueHint}"
                                              Visibility="{Binding ShowsTextBox, Converter={StaticResource BoolToVis}}"
                                              PreviewKeyDown="OnValueKeyDown" LostKeyboardFocus="OnValueLostFocus" />
                                     <!-- Autocomplete: library values that match what's typed. -->
@@ -137,17 +147,19 @@
         </Border>
 
         <!-- Limit -->
-        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,14,0,0">
+        <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,14,0,0">
             <CheckBox x:Name="LimitCheck" VerticalAlignment="Center" IsChecked="{Binding LimitEnabled}" Content="Limit to" Foreground="{DynamicResource TextBrush}" />
             <TextBox Width="70" Margin="10,0,0,0" Style="{StaticResource FieldBox}" Text="{Binding LimitText, UpdateSourceTrigger=PropertyChanged}"
                      IsEnabled="{Binding LimitEnabled}" HorizontalContentAlignment="Right" />
-            <TextBlock Text="songs chosen by" VerticalAlignment="Center" Margin="10,0" Foreground="{DynamicResource TextMuted}" />
+            <ComboBox Width="100" Margin="8,0,0,0" ItemsSource="{x:Static vm:SmartPlaylistEditorViewModel.LimitUnitChoices}" SelectedItem="{Binding LimitUnit}"
+                      IsEnabled="{Binding LimitEnabled}" AutomationProperties.Name="Limit by" />
+            <TextBlock Text="chosen by" VerticalAlignment="Center" Margin="10,0" Foreground="{DynamicResource TextMuted}" />
             <ComboBox Width="190" ItemsSource="{x:Static vm:SmartPlaylistEditorViewModel.LimitOrderChoices}" SelectedItem="{Binding LimitOrder}"
                       IsEnabled="{Binding LimitEnabled}" />
         </StackPanel>
 
         <!-- Footer -->
-        <Grid Grid.Row="4" Margin="0,20,0,0">
+        <Grid Grid.Row="5" Margin="0,20,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -155,7 +167,7 @@
             </Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center">
                 <TextBlock Text="{Binding MatchText}" Foreground="{DynamicResource TextMuted}" />
-                <TextBlock Text="Updates automatically as your library changes." FontSize="12" Foreground="{DynamicResource TextSubtle}" />
+                <TextBlock Text="{Binding FooterText}" FontSize="12" Foreground="{DynamicResource TextSubtle}" />
             </StackPanel>
             <Button Grid.Column="1" Style="{StaticResource RaisedButton}" Content="Cancel" IsCancel="True" MinWidth="90" Margin="0,0,10,0" />
             <Button Grid.Column="2" Style="{StaticResource AccentButton}" Content="{Binding SaveLabel}" IsDefault="True" MinWidth="96"

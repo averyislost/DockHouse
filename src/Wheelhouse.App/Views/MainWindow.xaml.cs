@@ -135,11 +135,12 @@ public partial class MainWindow : Window
             }
             return;
         }
-        if (mode is "music" or "update" or "about" or "get-info" or "equalizer" or "checkup" or "checkup-made-up")
+        if (mode is "music" or "update" or "about" or "get-info" or "equalizer" or "checkup" or "checkup-made-up" or "smart-words")
         {
             // Same safe practice run, but the main Music view stays in front (screenshots of the menu bar, dividers…).
             _vm.SelectedSource = _vm.MusicSource;
             if (mode == "about") ShowAbout();
+            if (mode == "smart-words") _vm.NewSmartPlaylistCommand.Execute(null);
             if (mode is "checkup" or "checkup-made-up") _vm.LibraryCheckupCommand.Execute(null);
             if (mode == "equalizer") _vm.EqualizerCommand.Execute(null);   // not modal: the pictures are then of that window
             if (mode == "get-info")
@@ -951,6 +952,12 @@ public partial class MainWindow : Window
             var edit = Item("Edit Smart Playlist…", _vm.EditSmartPlaylistCommand);
             edit.CommandParameter = playlist;
             menu.Items.Add(edit);
+            if (_vm.HasNewMix(playlist))
+            {
+                var mix = Item("New Mix", _vm.NewMixCommand);
+                mix.CommandParameter = playlist;
+                menu.Items.Add(mix);
+            }
         }
         var rename = Item("Rename…", _vm.RenamePlaylistCommand);
         rename.CommandParameter = playlist;

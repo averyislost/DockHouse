@@ -33,6 +33,7 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(SortAscending));
         OnPropertyChanged(nameof(IsRecentSource));
         OnPropertyChanged(nameof(ShowSourceTitle));
+        OnPropertyChanged(nameof(ShowNewMix));
         OnPropertyChanged(nameof(DeleteMeansLibrary));
         OnPropertyChanged(nameof(ShowWelcome));
         OnPropertyChanged(nameof(CurrentTilePage));

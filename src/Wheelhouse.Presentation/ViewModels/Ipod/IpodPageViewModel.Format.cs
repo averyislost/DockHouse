@@ -191,7 +191,7 @@ public sealed partial class IpodPageViewModel
     {
         var overrides = targets.Select(t => t.ToOverride(choice)).ToList();
         var below = await Task.Run(() => IpodKeptSongs.BelowOwnFormat(overrides, _library.Snapshot(),
-            id => _library.GetPlaylistTracks(id, new Random((int)id)).Select(t => t.Id).ToList())).ConfigureAwait(false);
+            id => _library.GetPlaylistTracks(id).Select(t => t.Id).ToList())).ConfigureAwait(false);
         if (below.Count == 0) return;
         _ui.Post(() =>
         {
@@ -443,7 +443,7 @@ public sealed partial class IpodPageViewModel
         foreach (var o in format.Overrides)
             if (o.PlaylistId is { } id && existing.Contains(id) && !members.ContainsKey(id))
                 members[id] = synced.TryGetValue(id, out var list) ? list
-                    : _library.GetPlaylistTracks(id, new Random((int)id)).Select(t => t.Id).ToList();
+                    : _library.GetPlaylistTracks(id).Select(t => t.Id).ToList();
         return IpodFormatRules.For(format, members);
     }
 
