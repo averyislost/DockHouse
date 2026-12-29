@@ -12,8 +12,8 @@ Your music library, your CDs, and your iPod, all in one place. DockHouse is a fr
 - **Views**: Cover Flow and pages for Artists, Albums, Genres and Recently Added, in light or dark mode, with a choice of accent colors.
 - **Playback**: gapless or crossfade, Up Next, shuffle and repeat, volume levelling, a 10-band equalizer, a sleep timer, a mini player and a full-screen nautical-inspired porthole visualizer. Works with media keys and Windows' own media controls.
 - **Playlists**: standard, and smart playlists with your own rules. You can also describe a playlist in plain text ("an hour of jazz and folk, 4 stars or more") and DockHouse makes the rules. Works best if your library has "Genre" filled out in song details. 
-- **Get Info**: edit the details of one song or hundreds at once, with undo capability.
-- **Library Checkup** finds missing covers, gaps in albums and duplicates for bulk editing. Eases large library cleanup. 
+- **Get Info**: edit the details and cover of one song or hundreds at once, with undo capability.
+- **Library Checkup** finds missing covers, gaps in albums and duplicates for bulk editing, and can look up missing details and covers on MusicBrainz for you to review. Eases large library cleanup. 
 - **CDs**: play or import CDs as FLAC, ALAC, AAC or MP3. Names and covers are looked up, and songs are checked against the CUETools Database for accuracy. 
 - **iPod**: sync your whole library or only what you choose, with a preview before anything changes. Play counts and ratings sync back and forth, songs the iPod can't play are converted, and music can be copied back to the PC.
 - **Podcasts and audiobooks**, have their own section in the application. Podcasts have a browser feature with search functionality. Both are capable of syncing with iPods. 
@@ -61,7 +61,7 @@ If the build fails, `build-log.txt` opens by itself. To update, replace the file
 
 ## Your data and privacy
 
-Your library and settings stay on your PC, in your own Windows user folder. There is no account and no tracking. DockHouse goes online to look up a CD you put in, when you look up a cover, an artist photo or a podcast, and to check and download the shows you subscribe to. Once a week it asks GitHub whether there is a newer version (**Help ▸ Check for Updates Every Week** turns this off). [NOTICE.md](NOTICE.md) lists every service and what is sent.
+Your library and settings stay on your PC, in your own Windows user folder. There is no account and no tracking. DockHouse goes online to look up a CD you put in, when you look up album details, a cover, an artist photo or a podcast, and to check and download the shows you subscribe to. Once a week it asks GitHub whether there is a newer version (**Help ▸ Check for Updates Every Week** turns this off). [NOTICE.md](NOTICE.md) lists every service and what is sent.
 
 ## Known limits
 
