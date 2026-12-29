@@ -40,8 +40,6 @@ public sealed class RowsPanel : Panel, IScrollInfo
     /// <summary>The page was scrolled, resized or given new rows: tell who keeps the position and who wants the tiles shown.</summary>
     public event EventHandler? ViewChanged;
 
-    public IEnumerable<PageRow> RowsOnScreen => _placed.Select(p => _rows[p.Index]);
-
     // ---------- New rows ----------
 
     /// <summary>Another page: its rows at its own scroll position.</summary>

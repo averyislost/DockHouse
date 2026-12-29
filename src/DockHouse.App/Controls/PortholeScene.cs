@@ -27,10 +27,6 @@ public sealed class PortholeScene : SpectrumElement
     private static readonly DependencyProperty Wall = Paint("PortholeWall"), Rim = Paint("PortholeRim"), Lip = Paint("PortholeLip"), Edge = Paint("PortholeEdge"),
         Rivet = Paint("PortholeRivet"), RivetEdge = Paint("PortholeRivetEdge"), Shine = Paint("PortholeShine"), Shade = Paint("PortholeShade");
 
-    /// <summary>Whether a song is playing: without one the sea comes to rest and the drops stay where they are.</summary>
-    public static readonly DependencyProperty IsPlayingProperty = DependencyProperty.Register(
-        nameof(IsPlaying), typeof(bool), typeof(PortholeScene), new PropertyMetadata(false, (d, _) => ((PortholeScene)d).DrawStill()));
-
     private readonly NightSea _night = new(PortholeSceneLayout.Bars);
     private readonly GlassDrops _drops = new(Environment.TickCount);
     private readonly DrawingVisual _back = new(), _sea = new(), _water = new(), _pace = new(), _front = new();
@@ -66,8 +62,6 @@ public sealed class PortholeScene : SpectrumElement
 #endif
     }
 
-    public bool IsPlaying { get => (bool)GetValue(IsPlayingProperty); set => SetValue(IsPlayingProperty, value); }
-
     protected override int VisualChildrenCount => 5;
     protected override Visual GetVisualChild(int index) => index switch { 0 => _back, 1 => _sea, 2 => _water, 3 => _pace, _ => _front };
 
@@ -80,7 +74,10 @@ public sealed class PortholeScene : SpectrumElement
         if (_moving) _pace.Offset = new Vector(_pace.Offset.X == 0 ? 0.001 : 0, 0);
     }
     protected override bool Moves => SystemParameters.ClientAreaAnimation;
+    /// <summary>The sea comes to rest later than the bars do.</summary>
+    protected override bool Rests => false;
     protected override void LevelsChanged() { }
+    protected override void PlayingChanged() => DrawStill();
 
     /// <summary>The wave crests' colour now; the artist's name has it too.</summary>
     public Brush Crest { get; private set; } = Brushes.White;

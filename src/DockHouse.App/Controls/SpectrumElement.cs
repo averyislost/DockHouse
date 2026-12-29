@@ -14,10 +14,15 @@ public abstract class SpectrumElement : FrameworkElement
     public static readonly DependencyProperty BarCountProperty = DependencyProperty.Register(
         nameof(BarCount), typeof(int), typeof(SpectrumElement), new FrameworkPropertyMetadata(14, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    /// <summary>Whether a song is playing: without one the bars come down to rest, and then nothing is drawn any more.</summary>
+    public static readonly DependencyProperty IsPlayingProperty = DependencyProperty.Register(
+        nameof(IsPlaying), typeof(bool), typeof(SpectrumElement), new PropertyMetadata(false, (d, _) => ((SpectrumElement)d).OnIsPlayingChanged()));
+
     private float[] _bands = new float[14];
     private BarMotion _motion = new(14);
     private TimeSpan _lastFrame;
     private bool _subscribed;
+    private bool _atRest = true;
     private Window? _window;
 
     protected SpectrumElement()
@@ -50,6 +55,8 @@ public abstract class SpectrumElement : FrameworkElement
         set => SetValue(BarCountProperty, value);
     }
 
+    public bool IsPlaying { get => (bool)GetValue(IsPlayingProperty); set => SetValue(IsPlayingProperty, value); }
+
     /// <summary>The bars now, each 0 to 1.</summary>
     protected float[] Levels => _motion.Levels;
 
@@ -62,7 +69,19 @@ public abstract class SpectrumElement : FrameworkElement
     /// <summary>False = the bars come down to rest, whatever is playing.</summary>
     protected virtual bool Listens => true;
 
+    /// <summary>False = frames go on while nothing plays (WPF then draws at the screen's full rate, which costs power).</summary>
+    protected virtual bool Rests => true;
+
     protected abstract void LevelsChanged();
+
+    protected virtual void PlayingChanged() { }
+
+    private void OnIsPlayingChanged()
+    {
+        if (IsPlaying) _atRest = false;
+        PlayingChanged();
+        Follow();
+    }
 
     /// <summary>Every frame while it can be seen; <paramref name="changed"/> = the bars moved.</summary>
     protected virtual void Frame(double seconds, bool changed)
@@ -78,7 +97,7 @@ public abstract class SpectrumElement : FrameworkElement
     /// <summary>Starts or stops following the music.</summary>
     protected void Follow()
     {
-        if (!IsLoaded || !IsVisible || _window?.WindowState == WindowState.Minimized || !Moves)
+        if (!IsLoaded || !IsVisible || _window?.WindowState == WindowState.Minimized || !Moves || (Rests && _atRest))
         {
             Unsubscribe();
             return;
@@ -114,6 +133,10 @@ public abstract class SpectrumElement : FrameworkElement
         }
         if (Listens) Player?.GetSpectrum(_bands);
         else Array.Clear(_bands);
-        Frame(seconds, _motion.Step(_bands, seconds));
+        var changed = _motion.Step(_bands, seconds);
+        Frame(seconds, changed);
+        if (changed || IsPlaying) return;
+        _atRest = true;
+        Follow();
     }
 }

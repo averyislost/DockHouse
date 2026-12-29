@@ -7,7 +7,6 @@ using DockHouse.Core.Tags;
 using DockHouse.Presentation.Cd;
 using DockHouse.Presentation.Podcasts;
 using DockHouse.Presentation.Services;
-using DockHouse.Presentation.ViewModels;
 using DockHouse.Presentation.ViewModels.Podcasts;
 
 namespace DockHouse.SelfTest;

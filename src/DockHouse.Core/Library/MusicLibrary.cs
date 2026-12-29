@@ -181,16 +181,6 @@ public sealed class MusicLibrary : IDisposable
         return removed.Count;
     }
 
-    public int RemovePaths(IEnumerable<string> paths)
-    {
-        List<long> ids;
-        lock (_lock)
-        {
-            ids = paths.Select(p => _byPath.TryGetValue(NormalizePath(p), out var t) ? t.Id : 0).Where(id => id != 0).ToList();
-        }
-        return Remove(ids);
-    }
-
     /// <summary>Applies an in-place edit to tracks under the lock and notifies listeners.</summary>
     public void Update(IEnumerable<long> ids, Action<Track> edit, LibraryChangeKind kind = LibraryChangeKind.TracksUpdated)
     {

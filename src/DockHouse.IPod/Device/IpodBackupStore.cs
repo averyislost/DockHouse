@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -35,8 +34,6 @@ public sealed class IpodBackupLabel
 /// <param name="Made">From the folder's name (local time).</param>
 public sealed record IpodBackupInfo(string Folder, DateTime Made, long Bytes, IpodBackupLabel Label)
 {
-    /// <summary>Made since DockHouse was started: not cleaned up yet.</summary>
-    public bool MadeThisRun { get; init; }
 }
 
 /// <summary>
@@ -50,7 +47,6 @@ public sealed partial class IpodBackupStore(string? root = null)
     public const string OldLabelFile = "wheelhouse-backup.json";
     private const string Deleting = ".deleting";
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
-    private static readonly ConcurrentDictionary<string, bool> MadeNow = new(StringComparer.OrdinalIgnoreCase);
 
     public string Root { get; } = Path.GetFullPath(root ?? IpodBackup.DefaultBackupRoot);
 
@@ -60,10 +56,6 @@ public sealed partial class IpodBackupStore(string? root = null)
     /// <summary>When the backup with this folder name was made, or null if it isn't a backup's name.</summary>
     public static DateTime? MadeOf(string name) => BackupName().Match(name) is { Success: true } m
         && DateTime.TryParseExact(m.Groups[1].Value, "yyyy-MM-dd HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var made) ? made : null;
-
-    internal static void NoteMade(string folder) => MadeNow[Path.GetFullPath(folder)] = true;
-    /// <summary>Tests: as if DockHouse had been started again.</summary>
-    internal static void ForgetMade() => MadeNow.Clear();
 
     /// <summary>
     /// Every backup, newest first. One without an owner is given its label when <paramref name="isMine"/> says that its song list
@@ -93,7 +85,7 @@ public sealed partial class IpodBackupStore(string? root = null)
                     if ((label.Songs is null || label.PodcastEpisodes is null) && Count(songList, label) && identity is not null && label.Owner == IpodIdentity.FileKey(identity)) changed = true;
                 }
                 if (changed) TryWriteLabel(folder, label);
-                list.Add(new IpodBackupInfo(folder, made, SizeOf(folder), label) { MadeThisRun = MadeNow.ContainsKey(folder) });
+                list.Add(new IpodBackupInfo(folder, made, SizeOf(folder), label));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
@@ -122,18 +114,20 @@ public sealed partial class IpodBackupStore(string? root = null)
     }
 
     /// <summary>
-    /// The backups of one iPod that a cleanup deletes: all but the 10 newest, the newest of each month, those marked Keep and those
-    /// made since DockHouse was started. Pure.
+    /// The backups of one iPod that a cleanup deletes: all but the <paramref name="limit"/> newest and those marked Keep. Pure.
     /// </summary>
-    public static IReadOnlyList<IpodBackupInfo> ToCleanUp(IReadOnlyList<IpodBackupInfo> all, string identity)
+    public static IReadOnlyList<IpodBackupInfo> ToCleanUp(IReadOnlyList<IpodBackupInfo> all, string identity, int limit)
     {
         var owner = IpodIdentity.FileKey(identity);
-        var mine = all.Where(b => b.Label.Owner == owner).OrderByDescending(b => b.Made).ThenByDescending(b => b.Folder, StringComparer.OrdinalIgnoreCase).ToList();
-        var stays = mine.Take(NewestKept).Concat(mine.GroupBy(b => (b.Made.Year, b.Made.Month)).Select(g => g.First())).ToHashSet();
-        return mine.Where(b => !stays.Contains(b) && !b.Label.Kept && !b.MadeThisRun).ToList();
+        return all.Where(b => b.Label.Owner == owner && !b.Label.Kept).OrderByDescending(b => b.Made).ThenByDescending(b => b.Folder, StringComparer.OrdinalIgnoreCase)
+            .Skip(LimitOf(limit)).ToList();
     }
 
-    public const int NewestKept = 10;
+    /// <summary>How many backups of an iPod a cleanup can leave.</summary>
+    public static IReadOnlyList<int> Limits { get; } = [10, 5, 3];
+
+    /// <summary>The limit a saved setting means: anything unknown is the largest, which deletes the least.</summary>
+    public static int LimitOf(int? saved) => saved is { } n && Limits.Contains(n) ? n : Limits[0];
 
     /// <summary>Deletes a backup for good. Throws if it isn't one, or can't be deleted.</summary>
     public void Delete(string folder)

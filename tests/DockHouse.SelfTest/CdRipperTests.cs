@@ -1,7 +1,6 @@
 using DockHouse.Cd;
 using DockHouse.Core.Conversion;
 using DockHouse.Core.Library;
-using DockHouse.Core.Models;
 using DockHouse.Core.Tags;
 using DockHouse.Presentation.Cd;
 using DockHouse.Presentation.Services;

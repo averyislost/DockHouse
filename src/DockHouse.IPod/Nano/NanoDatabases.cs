@@ -159,7 +159,6 @@ internal static partial class NanoDatabases
         public List<(long Song, long Container, long Position)> Membership { get; } = [];
         public HashSet<long> Replaced { get; } = changes.Replaced.Select(Signed).ToHashSet();
         public HashSet<long> ClearedLyrics { get; } = changes.ClearedLyrics.Concat(changes.Replaced).Select(Signed).ToHashSet();
-        public SqliteFile? OldLibrary => oldLibrary;
 
         private static long Signed(ulong id) => unchecked((long)id);
         private static long Pid(NanoSong s) => Signed(s.PersistentId != 0 ? s.PersistentId : s.Id);

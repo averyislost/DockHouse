@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using DockHouse.Core.Formats;
 using DockHouse.Core.Models;
-using DockHouse.Presentation.Sync;
 using DockHouse.Presentation.ViewModels;
 
 namespace DockHouse.SelfTest;

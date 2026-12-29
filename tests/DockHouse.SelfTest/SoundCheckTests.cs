@@ -1,7 +1,6 @@
 using DockHouse.Core.Formats;
 using DockHouse.Core.Library;
 using DockHouse.Core.Models;
-using DockHouse.Core.Playlists;
 using DockHouse.Core.Tags;
 using DockHouse.IPod.Device;
 using DockHouse.IPod.ITunesDb;

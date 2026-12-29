@@ -1,4 +1,3 @@
-using DockHouse.IPod.Device;
 using DockHouse.Presentation.Mvvm;
 using DockHouse.Presentation.Sync;
 

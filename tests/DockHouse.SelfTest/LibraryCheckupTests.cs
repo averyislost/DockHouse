@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using DockHouse.Core.Formats;
 using DockHouse.Core.Library;
 using DockHouse.Core.Models;
 using DockHouse.Core.Tags;

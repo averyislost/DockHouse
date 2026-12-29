@@ -66,7 +66,11 @@
                      ItemContainerStyle="{StaticResource BackupItem}" VirtualizingPanel.IsVirtualizing="False" VirtualizingPanel.ScrollUnit="{DynamicResource ListScrollUnit}"
                      AutomationProperties.Name="Backups" PreviewKeyDown="OnListKeyDown"
                      Visibility="{Binding Rows.Count, Converter={StaticResource NotEmptyToVis}}" />
-            <CheckBox Content="Delete old backups automatically" IsChecked="{Binding CleansUp}" HorizontalAlignment="Left" Margin="2,14,0,0" />
+            <StackPanel Orientation="Horizontal" Margin="2,12,0,0">
+                <CheckBox Content="Delete old backups automatically and keep the last" IsChecked="{Binding CleansUp}" VerticalAlignment="Center" />
+                <ComboBox ItemsSource="{Binding Limits}" SelectedItem="{Binding Limit}" IsEnabled="{Binding CanSetLimit}" Width="64" Margin="8,0,0,0" VerticalAlignment="Center"
+                          AutomationProperties.Name="Number of backups to keep" />
+            </StackPanel>
             <TextBlock Text="{Binding Rule}" Style="{StaticResource Muted}" FontSize="12" Margin="26,4,0,0" />
         </StackPanel>
     </StackPanel>

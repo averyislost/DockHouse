@@ -129,14 +129,29 @@ public sealed partial class IpodPageViewModel
     internal async Task SetCleanUpAsync(bool on)
     {
         if (!on) SaveCleanUp(false);
-        else if (!await CleanUpAsync(ask: true).ConfigureAwait(true)) SaveCleanUp(false);
+        else if (!await CleanUpAsync(BackupLimit).ConfigureAwait(true)) SaveCleanUp(false);
         else SaveCleanUp(true);
+        Backups.CleansUpChanged();
+    }
+
+    internal int BackupLimit => IpodBackupStore.LimitOf(Options.Settings.IpodBackupLimit);
+
+    /// <summary>Another number of backups to keep. Asks first when some have to go now; no = the number stays as it was.</summary>
+    internal async Task SetBackupLimitAsync(int limit)
+    {
+        if (Options.Settings.IpodBackupCleanup == true && limit != BackupLimit && !IsSyncing && !Backups.IsWorking
+            && await CleanUpAsync(limit).ConfigureAwait(true) && !_disposed)
+        {
+            Options.Settings.IpodBackupLimit = limit;
+            Options.SaveSettings();
+        }
         Backups.CleansUpChanged();
     }
 
     private void SaveCleanUp(bool on)
     {
         Options.Settings.IpodBackupCleanup = on;
+        if (on) Options.Settings.IpodBackupLimit = BackupLimit;
         Options.SaveSettings();
         Backups.CleansUpChanged();
     }
@@ -145,12 +160,12 @@ public sealed partial class IpodPageViewModel
     private async Task CleanUpAfterSyncAsync()
     {
         if (Options.Settings.IpodBackupCleanup is false) return;
-        var first = Options.Settings.IpodBackupCleanup is null;
-        var old = await OldBackupsAsync().ConfigureAwait(true);
+        var first = Options.Settings.IpodBackupCleanup is null || Options.Settings.IpodBackupLimit is null;
+        var old = await OldBackupsAsync(BackupLimit).ConfigureAwait(true);
         if (_disposed || old.Count == 0) return;
         if (first)
         {
-            var yes = _ui.Confirm(IpodBackupText.CleanUpTitle, IpodBackupText.CleanUpQuestion(old));
+            var yes = _ui.Confirm(IpodBackupText.CleanUpTitle, IpodBackupText.CleanUpQuestion(old, BackupLimit));
             SaveCleanUp(yes);
             if (!yes || _disposed) return;
         }
@@ -159,24 +174,24 @@ public sealed partial class IpodPageViewModel
         if (!_disposed) ScheduleBackups();
     }
 
-    /// <summary>False = the person said no.</summary>
-    private async Task<bool> CleanUpAsync(bool ask)
+    /// <summary>Asks, when there is something to delete, and deletes. False = the person said no.</summary>
+    private async Task<bool> CleanUpAsync(int limit)
     {
-        var old = await OldBackupsAsync().ConfigureAwait(true);
+        var old = await OldBackupsAsync(limit).ConfigureAwait(true);
         if (_disposed) return false;
         if (old.Count == 0) return true;
-        if (ask && !_ui.Confirm(IpodBackupText.CleanUpTitle, IpodBackupText.CleanUpQuestion(old)) || _disposed) return false;
+        if (!_ui.Confirm(IpodBackupText.CleanUpTitle, IpodBackupText.CleanUpQuestion(old, limit)) || _disposed) return false;
         await DeleteNowAsync(old).ConfigureAwait(true);
         return true;
     }
 
-    private async Task<IReadOnlyList<IpodBackupInfo>> OldBackupsAsync()
+    private async Task<IReadOnlyList<IpodBackupInfo>> OldBackupsAsync(int limit)
     {
         if (_access.Backups is not { } backups || _identity is not { } identity || Backups.IsWorking) return [];
         var model = BackupModel();
         return await WhileWorking(() =>
         {
-            try { return IpodBackupStore.ToCleanUp(backups.List(Root, identity, model), identity); }
+            try { return IpodBackupStore.ToCleanUp(backups.List(Root, identity, model), identity, limit); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
         }).ConfigureAwait(true);
     }

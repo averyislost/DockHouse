@@ -3,11 +3,9 @@ using System.IO;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Windows;
 using System.Windows.Interop;
-using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Windows.Media;
 using Windows.Storage.Streams;
-using DockHouse.Core.Playback;
 using DockHouse.Presentation.Services;
 using DockHouse.Presentation.ViewModels;
 

@@ -1,5 +1,4 @@
 using DockHouse.Cd;
-using DockHouse.Core.Models;
 using DockHouse.IPod.Device;
 using DockHouse.IPod.ITunesDb;
 using DockHouse.Presentation.Services;

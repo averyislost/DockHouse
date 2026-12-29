@@ -23,7 +23,6 @@ public sealed class TrackRowViewModel : ObservableObject
     public string Genre => Track.Genre;
     public string Year => Track.Year > 0 ? Track.Year.ToString() : "";
     public int Stars => Track.Stars;
-    public string RatingText => Track.Stars == 0 ? "" : new string('★', Track.Stars) + new string('☆', 5 - Track.Stars);
     public string Plays => Track.PlayCount > 0 ? Track.PlayCount.ToString("N0") : "";
     public string SourceFormat => FormatInfo.Describe(Track);
     public string IpodFormat => FormatInfo.PlanForIpod(Track).Label;

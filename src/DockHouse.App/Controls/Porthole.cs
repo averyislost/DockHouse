@@ -22,10 +22,6 @@ public sealed class Porthole : SpectrumElement
     public static readonly DependencyProperty GlassProperty = Paint(nameof(Glass));
     public static readonly DependencyProperty BarsProperty = Paint(nameof(Bars));
 
-    /// <summary>Only for the still bars: they rest while nothing plays.</summary>
-    public static readonly DependencyProperty IsPlayingProperty = DependencyProperty.Register(
-        nameof(IsPlaying), typeof(bool), typeof(Porthole), new PropertyMetadata(false, (d, _) => ((Porthole)d).DrawBars()));
-
     private readonly DrawingVisual _bars = new();
     private PortholeFit? _fit;
 
@@ -42,7 +38,6 @@ public sealed class Porthole : SpectrumElement
     public Brush? RivetEdge { get => (Brush?)GetValue(RivetEdgeProperty); set => SetValue(RivetEdgeProperty, value); }
     public Brush? Glass { get => (Brush?)GetValue(GlassProperty); set => SetValue(GlassProperty, value); }
     public Brush? Bars { get => (Brush?)GetValue(BarsProperty); set => SetValue(BarsProperty, value); }
-    public bool IsPlaying { get => (bool)GetValue(IsPlayingProperty); set => SetValue(IsPlayingProperty, value); }
 
     protected override int VisualChildrenCount => 1;
     protected override Visual GetVisualChild(int index) => _bars;
@@ -50,6 +45,8 @@ public sealed class Porthole : SpectrumElement
     /// <summary>With Windows' animation effects off the bars stand still.</summary>
     protected override bool Moves => SystemParameters.ClientAreaAnimation;
     protected override void LevelsChanged() => DrawBars();
+    /// <summary>The still bars rest while nothing plays.</summary>
+    protected override void PlayingChanged() => DrawBars();
 
     private void OnSystemSettingChanged(object? sender, PropertyChangedEventArgs e)
     {

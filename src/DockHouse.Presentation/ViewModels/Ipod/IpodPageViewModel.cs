@@ -1,6 +1,5 @@
 using System.Globalization;
 using DockHouse.Core.Library;
-using DockHouse.IPod.ITunesDb;
 using DockHouse.Presentation.Mvvm;
 using DockHouse.Presentation.Services;
 using DockHouse.Presentation.Sync;

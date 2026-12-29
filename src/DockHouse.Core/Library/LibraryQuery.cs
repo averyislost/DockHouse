@@ -46,7 +46,7 @@ public static partial class LibraryQuery
     }
 
     /// <summary>Sort key that files "The Beatles" under B unless the song has its own sort field.</summary>
-    /// Invisible control characters (some rippers leave e.g. "" in sort tags) are ignored, and a sort field
+    /// Invisible control characters (some rippers leave them in sort tags) are ignored, and a sort field
     /// that is empty once cleaned falls back to the real name.
     public static string SortKey(string sortField, string value)
     {

@@ -32,18 +32,22 @@ public static class IpodBackupsTests
 
     private static void WhatACleanupDeletes(Check t)
     {
-        IpodBackupInfo B(DateTime made, string? owner = "me", bool kept = false, bool now = false) => new(made.ToString("s"), made, 1,
-            new IpodBackupLabel { Owner = owner is null ? null : IpodIdentity.FileKey(owner), Kept = kept }) { MadeThisRun = now };
+        IpodBackupInfo B(DateTime made, string? owner = "me", bool kept = false) => new(made.ToString("s"), made, 1,
+            new IpodBackupLabel { Owner = owner is null ? null : IpodIdentity.FileKey(owner), Kept = kept });
         // Two a day for 20 days in December, and three each in October and November.
         var december = Enumerable.Range(1, 20).SelectMany(d => new[] { B(new(2026, 12, d, 9, 0, 0)), B(new(2026, 12, d, 18, 0, 0)) }).ToList();
         var older = new[] { 10, 11 }.SelectMany(m => new[] { 3, 12, 25 }.Select(d => B(new(2026, m, d)))).ToList();
-        var gone = IpodBackupStore.ToCleanUp([.. december, .. older], "me");
-        t.Equal("cleanup: 10 newest and the newest of each month stay", 40 + 6 - 10 - 2, gone.Count);
-        t.True("cleanup: the 10 newest stay", !gone.Any(b => b.Made >= new DateTime(2026, 12, 16)));
-        t.True("cleanup: October's and November's newest stay", !gone.Any(b => b.Made.Month < 12 && b.Made.Day == 25) && gone.Count(b => b.Made.Month < 12) == 4);
-        var special = new[] { B(new(2026, 12, 1, 1, 0, 0), kept: true), B(new(2026, 12, 1, 2, 0, 0), now: true), B(new(2026, 12, 1, 3, 0, 0), owner: "other"), B(new(2026, 12, 1, 4, 0, 0), owner: null) };
-        t.True("cleanup: Keep, made in this run, another iPod's and unknown ones stay", !IpodBackupStore.ToCleanUp([.. december, .. special], "me").Intersect(special).Any());
-        t.Equal("cleanup: few backups = nothing to do", 0, IpodBackupStore.ToCleanUp(december.Take(10).ToList(), "me").Count);
+        foreach (var limit in IpodBackupStore.Limits)
+        {
+            var stays = december.Concat(older).Except(IpodBackupStore.ToCleanUp([.. older, .. december], "me", limit)).ToList();
+            t.True($"cleanup: the {limit} newest stay and no others", stays.Select(b => b.Made).OrderDescending().SequenceEqual(december.Select(b => b.Made).OrderDescending().Take(limit)));
+        }
+        var special = new[] { B(new(2026, 12, 1, 1, 0, 0), kept: true), B(new(2026, 12, 1, 3, 0, 0), owner: "other"), B(new(2026, 12, 1, 4, 0, 0), owner: null) };
+        t.True("cleanup: Keep, another iPod's and unknown ones stay", !IpodBackupStore.ToCleanUp([.. december, .. special], "me", 3).Intersect(special).Any());
+        var newestKept = B(new(2026, 12, 28), kept: true);
+        t.Equal("cleanup: those marked Keep aren't counted", 40 - 3, IpodBackupStore.ToCleanUp([.. december, newestKept], "me", 3).Count);
+        t.Equal("cleanup: few backups = nothing to do", 0, IpodBackupStore.ToCleanUp(december.Take(10).ToList(), "me", 10).Count);
+        t.True("cleanup: a number nobody can choose counts as 10", new int?[] { null, 0, -1, 1, 7, 100 }.All(n => IpodBackupStore.LimitOf(n) == 10) && IpodBackupStore.ToCleanUp(december, "me", 0).Count == 30);
     }
 
     /// <summary>A rig as a real iPod is: its song list signed, and its music files as long as the list says.</summary>
@@ -149,7 +153,7 @@ public static class IpodBackupsTests
         var backups = TestAccess.Backups(r);
         t.True("back up now", backups.BackUpNow(r.Root, Identity, null) is { Done: true, Problems.Count: 0 });
         var good = Newest(backups, r);
-        t.True("back up now: labelled as made by hand", good.Label is { Reason: IpodBackupReason.Manual, Songs: 12 } && good.MadeThisRun);
+        t.True("back up now: labelled as made by hand", good.Label is { Reason: IpodBackupReason.Manual, Songs: 12 });
         var goodList = SongList(r.Root);
 
         // Something else changes the iPod: a song and a playlist go from the list, their files stay.
@@ -454,10 +458,9 @@ public static class IpodBackupsTests
     {
         using var r = RealRig(dir, 12, withPlayCounts: false);
         Sync(r, first: true);
-        // 14 of December (4 too many) and one of November; all as if made in an earlier run.
+        // 14 of December (4 too many) and one of November.
         for (var d = 1; d <= 14; d++) Make(r, new(2026, 12, d, 10, 0, 0));
         var november = Make(r, new(2026, 11, 3, 10, 0, 0));
-        IpodBackupStore.ForgetMade();
         int Count() => Directory.GetDirectories(r.BackupRoot).Length;
         var total = Count();
 
@@ -474,7 +477,7 @@ public static class IpodBackupsTests
         t.True("cleanup: a sync that failed never asks", ui.Confirms.All(c => c.Title != IpodBackupText.CleanUpTitle) && Count() == total);
         await page.SyncAsync();
         await page.WhenIdleAsync();
-        t.True("cleanup: the first time it asks, with the number and the size", ui.Confirms.Count(c => c.Title == IpodBackupText.CleanUpTitle) == 1 && ui.Confirms[^1].Message.Contains("5 old backups"), ui.Confirms.LastOrDefault().Message);
+        t.True("cleanup: the first time it asks, with the number and the size", ui.Confirms.Count(c => c.Title == IpodBackupText.CleanUpTitle) == 1 && ui.Confirms[^1].Message.Contains("6 old backups") && ui.Confirms[^1].Message.Contains("the 10 newest"), ui.Confirms.LastOrDefault().Message);
         t.True("cleanup: no = nothing goes, and it is off", Count() == total && settings.IpodBackupCleanup == false && !page.Backups.CleansUp);
         await page.SyncAsync();
         await page.WhenIdleAsync();
@@ -485,15 +488,43 @@ public static class IpodBackupsTests
         ui.ConfirmAnswer = true;
         await page.SetCleanUpAsync(true);
         await page.WhenIdleAsync();
-        t.True("cleanup: yes = the old ones go, November's newest stays", Count() == total - 5 && settings.IpodBackupCleanup == true && Directory.Exists(november), $"{total} {Count()}");
+        t.True("cleanup: yes = the 10 newest stay", Count() == total - 6 && settings is { IpodBackupCleanup: true, IpodBackupLimit: 10 } && !Directory.Exists(november), $"{total} {Count()}");
 
         for (var d = 1; d <= 3; d++) Make(r, new(2026, 12, d, 11, 0, 0));
-        IpodBackupStore.ForgetMade();
         var asked = ui.Confirms.Count;
         var kept = Count();
         await page.SyncAsync();
         await page.WhenIdleAsync();
         t.True("cleanup: from then on without a question, and the sync's result stays", Count() == kept - 3 && ui.Confirms.Count == asked && page.ResultText!.StartsWith("Last sync"), page.ResultText);
+
+        // Another number: a lower one asks first.
+        asked = ui.Confirms.Count;
+        ui.ConfirmAnswer = false;
+        await page.SetBackupLimitAsync(5);
+        t.True("limit: a lower one asks; no = nothing goes and it stays 10", ui.Confirms.Count == asked + 1 && ui.Confirms[^1].Message.Contains("5 old backups") && ui.Confirms[^1].Message.Contains("the 5 newest")
+            && Count() == 10 && settings.IpodBackupLimit == 10 && page.Backups.Limit == 10, $"{Count()} {ui.Confirms[^1].Message}");
+        ui.ConfirmAnswer = true;
+        await page.SetBackupLimitAsync(3);
+        await page.WhenIdleAsync();
+        t.True("limit: yes = the 3 newest stay", Count() == 3 && settings.IpodBackupLimit == 3 && page.Backups.Limit == 3);
+        asked = ui.Confirms.Count;
+        await page.SetBackupLimitAsync(5);
+        t.True("limit: a higher one needs no question", Count() == 3 && settings.IpodBackupLimit == 5 && ui.Confirms.Count == asked && page.Backups.CanSetLimit);
+
+        // Someone who said yes to 0.7.0's rule, which kept more, is asked once.
+        settings.IpodBackupLimit = null;
+        for (var d = 1; d <= 9; d++) Make(r, new(2026, 11, d, 10, 0, 0));
+        ui.ConfirmAnswer = false;
+        await page.SyncAsync();
+        await page.WhenIdleAsync();
+        t.True("limit: a yes to the older rule isn't a yes to this one", ui.Confirms.Count == asked + 1 && Count() == 12 && settings.IpodBackupCleanup == false && !page.Backups.CanSetLimit);
+        await page.SetBackupLimitAsync(3);
+        t.True("limit: while it is off the number can't be changed", Count() == 12 && settings.IpodBackupLimit is null);
+        ui.ConfirmAnswer = true;
+        await page.SetCleanUpAsync(true);
+        await page.WhenIdleAsync();
+        t.True("limit: on again, with 10", Count() == 10 && settings.IpodBackupLimit == 10);
+        asked = ui.Confirms.Count;
         await page.SetCleanUpAsync(false);
         t.True("cleanup: off again without a question", settings.IpodBackupCleanup == false && ui.Confirms.Count == asked);
     }

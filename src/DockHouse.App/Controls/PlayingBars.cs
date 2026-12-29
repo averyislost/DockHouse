@@ -11,12 +11,7 @@ public sealed class PlayingBars : SpectrumElement
     public static readonly DependencyProperty BarBrushProperty = DependencyProperty.Register(
         nameof(BarBrush), typeof(Brush), typeof(PlayingBars), new FrameworkPropertyMetadata(Brushes.Gray, FrameworkPropertyMetadataOptions.AffectsRender));
 
-    public static readonly DependencyProperty IsPlayingProperty = DependencyProperty.Register(
-        nameof(IsPlaying), typeof(bool), typeof(PlayingBars),
-        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender, (d, _) => ((PlayingBars)d).OnIsPlayingChanged()));
-
     private const int Bars = 3;
-    private bool _settled = true;
 
     public PlayingBars()
     {
@@ -26,28 +21,15 @@ public sealed class PlayingBars : SpectrumElement
     }
 
     public Brush BarBrush { get => (Brush)GetValue(BarBrushProperty); set => SetValue(BarBrushProperty, value); }
-    public bool IsPlaying { get => (bool)GetValue(IsPlayingProperty); set => SetValue(IsPlayingProperty, value); }
 
     protected override double FramesPerSecond => 30;
-    protected override bool Moves => Motion.IsOn && (IsPlaying || !_settled);
+    protected override bool Moves => Motion.IsOn;
 
     protected override bool Listens => IsPlaying;
 
-    private void OnIsPlayingChanged()
-    {
-        if (IsPlaying) _settled = false;
-        Follow();
-    }
+    protected override void PlayingChanged() => InvalidateVisual();
 
     protected override void LevelsChanged() => InvalidateVisual();
-
-    protected override void Frame(double seconds, bool changed)
-    {
-        base.Frame(seconds, changed);
-        if (changed || IsPlaying) return;
-        _settled = true;
-        Follow();
-    }
 
     protected override void OnRender(DrawingContext dc)
     {

@@ -1,6 +1,5 @@
 using DockHouse.Core.Library;
 using DockHouse.Core.Models;
-using DockHouse.Core.Util;
 using DockHouse.Presentation.Services;
 
 namespace DockHouse.Presentation.ViewModels;

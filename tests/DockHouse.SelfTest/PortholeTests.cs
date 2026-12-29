@@ -1,6 +1,5 @@
 using System.Text.RegularExpressions;
 using DockHouse.Core.Library;
-using DockHouse.Core.Models;
 using DockHouse.Core.Tags;
 using DockHouse.Presentation.Services;
 using DockHouse.Presentation.ViewModels;

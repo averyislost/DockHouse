@@ -90,8 +90,6 @@ public sealed partial class IpodDevice
         return m.Success ? Normalize(m.Groups[1].Value) : null;
     }
 
-    /// <summary>":iPod_Control:Music:F01:ABCD.mp3" → "E:\iPod_Control\Music\F01\ABCD.mp3".</summary>
-    public string ToLocalPath(string ipodLocation) => LocationToPath(Root, ipodLocation);
 
     public static string LocationToPath(string root, string ipodLocation) =>
         Path.Combine(root, ipodLocation.TrimStart(':').Replace(':', Path.DirectorySeparatorChar));

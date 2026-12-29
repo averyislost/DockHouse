@@ -1,4 +1,3 @@
-using DockHouse.Core.Models;
 using DockHouse.Presentation.Mvvm;
 using DockHouse.Presentation.Services;
 

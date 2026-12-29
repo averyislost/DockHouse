@@ -13,6 +13,13 @@
     <RollForward>LatestMajor</RollForward>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
+  <!-- Published builds hold ready-made machine code, so the app starts faster. Not for Windows' own 25 MB description file: it would double. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' != ''">
+    <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
+  <ItemGroup>
+    <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../DockHouse.Core/DockHouse.Core.csproj" />
     <ProjectReference Include="../DockHouse.Playback/DockHouse.Playback.csproj" />

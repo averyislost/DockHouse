@@ -10,7 +10,7 @@ namespace DockHouse.Presentation.Sync;
 public static class IpodBackupText
 {
     public const string About = "DockHouse makes a backup before every sync. It holds the iPod's song list, playlists and covers, not the audio files.";
-    public const string Rule = "Keeps the 10 newest, the newest of each month and those marked Keep.";
+    public const string Rule = "Backups marked Keep aren't counted and stay. Each iPod's backups are counted apart.";
     public const string NotThisIpod = "This backup isn't known to be from this iPod.";
     public const string Unknown = "From an unknown iPod", Other = "From another iPod";
     public const string ChooseOne = "Choose a backup in the list first.";
@@ -31,10 +31,10 @@ public static class IpodBackupText
     public static string Total(IReadOnlyList<IpodBackupInfo> all) =>
         all.Count == 0 ? "No backups yet" : TimeFormat.Count(all.Count, "backup", "backups") + " · " + TimeFormat.Size(all.Sum(b => b.Bytes));
 
-    public static string CleanUpQuestion(IReadOnlyList<IpodBackupInfo> old) =>
+    public static string CleanUpQuestion(IReadOnlyList<IpodBackupInfo> old, int limit) =>
         $"{TimeFormat.Count(old.Count, "old backup", "old backups")} of this iPod can go, which frees {TimeFormat.Size(old.Sum(b => b.Bytes))}.\n\n"
-        + "DockHouse keeps the 10 newest, the newest of each month and those you marked Keep. Your music and your iPod aren't touched. Deleted backups can't be brought back.\n\n"
-        + "From then on, DockHouse does this by itself after each sync. You can turn that off on the Backups tab.";
+        + $"DockHouse keeps the {limit} newest and those you marked Keep. Your music and your iPod aren't touched. Deleted backups can't be brought back.\n\n"
+        + "From then on, DockHouse does this by itself after each sync. You can turn that off, or change how many it keeps, on the Backups tab.";
 
     public static string DeleteQuestion(IReadOnlyList<IpodBackupInfo> chosen)
     {

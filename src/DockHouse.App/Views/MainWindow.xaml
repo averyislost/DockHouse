@@ -325,7 +325,7 @@
                                     <MouseBinding Gesture="LeftClick" Command="{Binding ClickSpotCommand}" />
                                 </Border.InputBindings>
                                 <Grid>
-                                    <c:Visualizer Height="32" VerticalAlignment="Center" Player="{Binding Player}" BarBrush="{DynamicResource LcdInk}" BarCount="14"
+                                    <c:Visualizer Height="32" VerticalAlignment="Center" Player="{Binding Player}" IsPlaying="{Binding IsPlaying}" BarBrush="{DynamicResource LcdInk}" BarCount="14"
                                                   Visibility="{Binding SpotIsBars, Converter={StaticResource BoolToVis}}" />
                                     <c:Porthole Height="54" Width="54" BarCount="{x:Static svc:PortholeLayout.SmallBars}" Visibility="{Binding SpotIsPorthole, Converter={StaticResource BoolToVis}}" Player="{Binding Player}" IsPlaying="{Binding IsPlaying}"
                                                 Rim="{DynamicResource PortholeRim}" Edge="{DynamicResource PortholeEdge}" Rivet="{DynamicResource PortholeRivet}"

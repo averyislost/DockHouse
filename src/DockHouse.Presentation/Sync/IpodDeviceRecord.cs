@@ -127,10 +127,6 @@ public sealed class IpodFormatOverride
     public string? Name { get; set; }
 
     public IpodFormatOverride Clone() => new() { PlaylistId = PlaylistId, AlbumKey = AlbumKey, ConvertTo = ConvertTo, Name = Name };
-
-    /// <summary>Whether both are about the same playlist or album (the format may differ).</summary>
-    public bool SameTarget(IpodFormatOverride other) =>
-        PlaylistId == other.PlaylistId && string.Equals(AlbumKey, other.AlbumKey, StringComparison.Ordinal);
 }
 
 /// <summary>An iPod's format settings as one value (the page saves them, the runner keeps them in the record).</summary>

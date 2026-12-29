@@ -183,17 +183,6 @@ public static class FormatInfo
     /// <summary>True for DRM-protected files (.m4p) the iPod can't play from a DockHouse-managed library.</summary>
     public static bool IsCopyProtected(Track t) => Path.GetExtension(t.Path).Equals(".m4p", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The file extensions the iPod classic plays for each encoding (lowercase, with the dot).</summary>
-    public static IReadOnlyList<string> IpodExtensions(AudioFormat f) => f switch
-    {
-        AudioFormat.Mp3 => new[] { ".mp3" },
-        AudioFormat.Aac => new[] { ".m4a", ".m4b", ".mp4" },
-        AudioFormat.Alac => new[] { ".m4a" },
-        AudioFormat.Wav => new[] { ".wav" },
-        AudioFormat.Aiff => new[] { ".aif", ".aiff" },
-        _ => Array.Empty<string>(),
-    };
-
     /// <summary>Rounds a source bitrate to the nearest standard AAC bitrate at or below it (min 96, max 320).</summary>
     public static int MatchAacBitrate(int sourceKbps)
     {

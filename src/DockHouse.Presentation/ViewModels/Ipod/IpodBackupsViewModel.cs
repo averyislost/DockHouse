@@ -109,7 +109,7 @@ public sealed class IpodBackupsViewModel : ObservableObject
     public string? RestoreOffReason => _isWorking ? IpodPageText.BusyNow
         : _page.WhyNotRestore() ?? (Selected.Count != 1 ? IpodBackupText.ChooseOne : Selected[0].IsMine ? null : IpodBackupText.NotThisIpod);
 
-    /// <summary>"Delete old backups automatically". Turning it on asks first, when there is something to delete.</summary>
+    /// <summary>"Delete old backups automatically and keep the last" 10, 5 or 3. Turning it on asks first, when there is something to delete.</summary>
     public bool CleansUp
     {
         get => _page.Options.Settings.IpodBackupCleanup == true;
@@ -121,7 +121,26 @@ public sealed class IpodBackupsViewModel : ObservableObject
         }
     }
 
-    internal void CleansUpChanged() => OnPropertyChanged(nameof(CleansUp));
+    public IReadOnlyList<int> Limits => IpodBackupStore.Limits;
+
+    /// <summary>How many backups of each iPod stay. A lower number asks first, when some have to go.</summary>
+    public int Limit
+    {
+        get => _page.BackupLimit;
+        set
+        {
+            if (value != Limit) _ = _page.SetBackupLimitAsync(value);
+        }
+    }
+
+    public bool CanSetLimit => CleansUp && CanChange;
+
+    internal void CleansUpChanged()
+    {
+        OnPropertyChanged(nameof(CleansUp));
+        OnPropertyChanged(nameof(Limit));
+        OnPropertyChanged(nameof(CanSetLimit));
+    }
 
     internal void Show(IReadOnlyList<IpodBackupInfo> all, string? identity)
     {
@@ -150,6 +169,7 @@ public sealed class IpodBackupsViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(BackUpOffReason));
         OnPropertyChanged(nameof(RestoreOffReason));
+        OnPropertyChanged(nameof(CanSetLimit));
         foreach (var c in new[] { BackUpCommand, RestoreCommand, DeleteCommand, ShowCommand }) c.RaiseCanExecuteChanged();
     }
 }

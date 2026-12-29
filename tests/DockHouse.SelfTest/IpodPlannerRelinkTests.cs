@@ -1,4 +1,3 @@
-using DockHouse.Core.Formats;
 using DockHouse.Core.Models;
 using DockHouse.IPod.ITunesDb;
 using DockHouse.Presentation.Sync;

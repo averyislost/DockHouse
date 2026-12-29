@@ -3,7 +3,6 @@ using System.Globalization;
 using DockHouse.Core.Library;
 using DockHouse.Core.Models;
 using DockHouse.Core.Playlists;
-using DockHouse.Core.Util;
 using DockHouse.Presentation.Mvvm;
 using DockHouse.Presentation.Services;
 
@@ -571,12 +570,6 @@ public sealed partial class SmartPlaylistEditorViewModel : ObservableObject
             result[field] = set.OrderBy(v => v, StringComparer.CurrentCultureIgnoreCase).ToArray();
         }
         return result;
-    }
-
-    /// <summary>For tests: waits until autocomplete values have been collected.</summary>
-    public async Task WaitForValuesAsync()
-    {
-        for (var i = 0; i < 200 && _knownValues is null; i++) await Task.Delay(10);
     }
 
     private void AddRow(SmartRuleRowViewModel row, int? index = null)

@@ -128,6 +128,9 @@ public sealed class AppSettings
     public string? PodcastFolder { get; set; }
     /// <summary>Delete old iPod backups after a sync (IpodBackupStore.ToCleanUp); null = not asked yet.</summary>
     public bool? IpodBackupCleanup { get; set; }
+    /// <summary>How many backups of each iPod that leaves (IpodBackupStore.Limits). Null = never chosen or agreed to, so the next cleanup asks;
+    /// also for people who said yes to version 0.7.0's rule, which kept more.</summary>
+    public int? IpodBackupLimit { get; set; }
 
     // Update message (see Updates/UpdateBarViewModel). Older settings files don't have them.
     /// <summary>Help ▸ Check for Updates Every Week.</summary>
