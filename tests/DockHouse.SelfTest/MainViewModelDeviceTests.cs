@@ -109,7 +109,8 @@ public static class MainViewModelDeviceTests
     private static async Task Unplugged(Check t, string dir)
     {
         using var a = IpodSyncRunnerTests.MakeRig(dir, Enumerable.Range(1, 6).ToList(), 3);
-        using var s = Make(a);
+        using var b = IpodSyncRunnerTests.MakeRig(dir, Enumerable.Range(1, 6).ToList(), 3);
+        using var s = Make(a, b);
         s.Watcher.Set(a.Root);
         s.Vm.SelectedSource = s.Vm.DeviceSources[0];
         await s.Pages[a.Root].WhenIdleAsync();
@@ -117,6 +118,22 @@ public static class MainViewModelDeviceTests
         t.True("devices: an unplugged iPod leaves the list", s.Vm.DeviceSources.Count == 0 && !s.Vm.HasDevices);
         t.True("devices: the selection goes back to Music", ReferenceEquals(s.Vm.SelectedSource, s.Vm.MusicSource) && s.Vm.CurrentIpodPage is null);
         t.Equal("devices: the status line says it was disconnected", IpodPageText.Disconnected, s.Vm.Activity);
+
+        // Plugged in again: the message no longer holds. Windows may give the iPod another drive letter.
+        s.Watcher.Set(a.Root);
+        t.True("devices: plugging it in again clears \"Your iPod was disconnected\"", s.Vm.DeviceSources.Count == 1 && s.Vm.Activity is null, s.Vm.Activity);
+        s.Vm.SelectedSource = s.Vm.DeviceSources[0];
+        await s.Pages[a.Root].WhenIdleAsync();
+        s.Watcher.Set();
+        s.Watcher.Set(b.Root);
+        t.True("devices: …also when it comes back on another drive letter", s.Vm.DeviceSources.Count == 1 && s.Vm.Activity is null, s.Vm.Activity);
+        s.Vm.SelectedSource = s.Vm.DeviceSources[0];
+        await s.Pages[b.Root].WhenIdleAsync();
+        s.Watcher.Set();
+        s.Vm.Activity = "Added 3 songs to your library.";
+        s.Watcher.Set(a.Root);
+        t.Equal("devices: a newer message stays when the iPod is plugged in again", "Added 3 songs to your library.", s.Vm.Activity);
+        s.Watcher.Set();
 
         // An iPod that wasn't selected leaves quietly.
         s.Vm.Activity = null;

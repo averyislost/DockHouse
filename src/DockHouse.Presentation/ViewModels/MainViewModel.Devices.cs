@@ -107,6 +107,8 @@ public sealed partial class MainViewModel
             var added = AddDevice(drive);
             if (reselect.Contains(drive.Root)) SelectedSource = added.Item;
             ClearEjectedMessage(drive.Root);
+            // An iPod is back, perhaps on another drive letter: "Your iPod was disconnected" no longer holds.
+            if (Activity == IpodPageText.Disconnected) Activity = null;
         }
     }
 
