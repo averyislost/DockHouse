@@ -47,7 +47,7 @@ Every request names the app, its version and its page (<https://github.com/avery
 Artists shows album art. Only when you right-click an artist and use "Choose Artist Photo…" does DockHouse look for photos. It
 sends the artist's name and up to three of their album titles to MusicBrainz, then ids, file names and category names to Wikidata
 and Wikimedia Commons; if that finds nothing, it searches Wikimedia Commons for the artist's name. A picture you pick with "Choose from File…" isn't sent anywhere. The photo you choose is kept
-in `%LOCALAPPDATA%\Wheelhouse\ArtistPhotos`; "Use Album Art" deletes it.
+in your own Windows user folder; "Use Album Art" deletes it.
 
 | Service | Use | Terms |
 |---|---|---|
