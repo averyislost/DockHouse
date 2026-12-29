@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- The Windows version in the name brings Windows' own media controls (Services/WindowsMediaControls). -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>DockHouse.App</RootNamespace>
+    <AssemblyName>DockHouse</AssemblyName>
+    <ApplicationIcon>Assets\DockHouse.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Run on newer .NET versions too, so installing only a newer SDK still works. -->
+    <RollForward>LatestMajor</RollForward>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../DockHouse.Core/DockHouse.Core.csproj" />
+    <ProjectReference Include="../DockHouse.Playback/DockHouse.Playback.csproj" />
+    <ProjectReference Include="../DockHouse.Presentation/DockHouse.Presentation.csproj" />
+  </ItemGroup>
+  <!-- Debug builds only: the practice iPod (DOCKHOUSE_DEBUG_OPEN=ipod) is made from these synthetic test fixtures. -->
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <EmbeddedResource Include="..\..\tests\DockHouse.SelfTest\Fixtures\iTunesDB\mm-style.itdb" LogicalName="FakeIpod.iTunesDB" />
+    <EmbeddedResource Include="..\..\tests\DockHouse.SelfTest\Fixtures\iTunesDB\play-counts.bin" LogicalName="FakeIpod.PlayCounts" />
+    <EmbeddedResource Include="..\..\tests\DockHouse.SelfTest\Fixtures\ArtworkDB\mm-style.ArtworkDB" LogicalName="FakeIpod.ArtworkDB" />
+  </ItemGroup>
+</Project>

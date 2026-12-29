@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds Wheelhouse's own small ffmpeg.exe: FFmpeg + LAME with only the parts Wheelhouse uses.
+# Builds DockHouse's own small ffmpeg.exe: FFmpeg + LAME with only the parts DockHouse uses.
 # Run it with build-ffmpeg.cmd (it needs MSYS2 in C:\msys64, UCRT64 environment). It downloads nothing: the two source
 # archives below must already be in tools/ffmpeg/source/. The result is tools/ffmpeg/ffmpeg-small.exe + BUILDINFO.txt.
 set -euo pipefail
@@ -11,7 +11,7 @@ LAME_VERSION=3.100
 LAME_ARCHIVE=lame-$LAME_VERSION.tar.gz                  # https://sourceforge.net/projects/lame/files/lame/3.100/
 LAME_SHA256=ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e
 
-# What Wheelhouse needs. The configure line and the check at the end both use these lists.
+# What DockHouse needs. The configure line and the check at the end both use these lists.
 # The second group is for rarer files with the same extensions: old or float WAV/AIFF, MP2 named .mp3, Speex, WMA Voice.
 # The last is for covers: they're copied, but ffmpeg must read their size (webp is built on vp8).
 DECODERS="flac alac aac aac_latm mp3 mp3float vorbis opus wmav1 wmav2 wmapro wmalossless
@@ -30,7 +30,7 @@ MAX_BYTES=$((15 * 1024 * 1024))
 
 here=$(cygpath -u "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)")   # /c/…, not C:/…: tar takes "C:" for a computer's name
 source_dir="$here/source"
-work="$(cygpath -u "${TEMP:-/tmp}")/wheelhouse-ffmpeg-build"
+work="$(cygpath -u "${TEMP:-/tmp}")/dockhouse-ffmpeg-build"
 prefix="$work/prefix"
 exe="$here/ffmpeg-small.exe"
 info="$here/BUILDINFO.txt"
@@ -120,7 +120,7 @@ size=$(stat -c %s "$built")
 
 cp "$built" "$exe"
 {
-  echo "Wheelhouse's small ffmpeg"
+  echo "DockHouse's small ffmpeg"
   echo
   echo "FFmpeg $FFMPEG_VERSION   $FFMPEG_ARCHIVE   SHA-256 $FFMPEG_SHA256"
   echo "LAME $LAME_VERSION   $LAME_ARCHIVE   SHA-256 $LAME_SHA256"

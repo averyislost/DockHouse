@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Generates the small audio files the self-test uses (needs ffmpeg with libmp3lame, libvorbis, libopus).
-# Usage: tests/make-test-media.sh <output folder>   then: dotnet run --project tests/Wheelhouse.SelfTest -- <output folder>
+# Usage: tests/make-test-media.sh <output folder>   then: dotnet run --project tests/DockHouse.SelfTest -- <output folder>
 set -e
 F="${1:?output folder}"; mkdir -p "$F"; cd "$F"
 L="Library"; mkdir -p "$L/Pink Floyd/Wish You Were Here" "$L/The Beatles/Abbey Road" "$L/Various/Hits" "$L/Misc" pcm

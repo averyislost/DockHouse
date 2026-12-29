@@ -2,7 +2,9 @@ bin/
 obj/
 .vs/
 *.user
-Wheelhouse/
+DockHouse/
+# The built app from before the rename.
+/Wheelhouse/
 build-log.txt
 # ffmpeg: only the build script and the readme are in git. Not the programs (ffmpeg.exe, ffmpeg-small.exe, full\ = gyan.dev's
 # build for tests), LICENSE, BUILDINFO.txt or source\ (the FFmpeg and LAME archives: keep them, the GPL needs them).

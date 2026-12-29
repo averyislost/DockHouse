@@ -1,4 +1,4 @@
-"""Build Wheelhouse's iTunesDB writer fixtures with iOpenPod (GPL-3.0-or-later, https://github.com/TheRealSavi/iOpenPod).
+"""Build DockHouse's iTunesDB writer fixtures with iOpenPod (GPL-3.0-or-later, https://github.com/TheRealSavi/iOpenPod).
 
 Usage (with iOpenPod's dependencies installed):
     python make_ipod_fixtures.py <iOpenPod src dir> <output dir>
@@ -26,7 +26,7 @@ Writes:
   mm-style.one-write-*.itdb   ONE iOpenPod write with several changes (one_write): remove 12 + add songs-1; remove 3 +
                            retitle 1 + add songs-1 + new playlist [2, new song]; delete "Empty" + new playlist; remove 12 +
                            new playlist; and "everything" (remove, retitle, new audio file, add 2, three playlist changes)
-songs-*.json use the same format as Wheelhouse's `--ipod-add` (Track fields, "metadata", "encoding", "playlists").
+songs-*.json use the same format as DockHouse's `--ipod-add` (Track fields, "metadata", "encoding", "playlists").
 All outputs are HASH58-signed with the fixture GUID 0123456789abcdef.
 """
 import dataclasses
@@ -360,7 +360,7 @@ def delete_playlist(pid):
     return lambda pls: tuple(p for p in pls if p.playlist_id != pid)
 
 
-# Wheelhouse's own playlists. NEW_PL is only the draft's key: iOpenPod gives a new playlist its own persistent id
+# DockHouse's own playlists. NEW_PL is only the draft's key: iOpenPod gives a new playlist its own persistent id
 # (one more than the largest playlist id in the database), which the edits below use.
 NEW_PL = 0x5EED
 MIX = 0xBBBB

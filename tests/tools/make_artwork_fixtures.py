@@ -1,4 +1,4 @@
-"""Build Wheelhouse's ArtworkDB fixtures and check them with iOpenPod (GPL-3.0-or-later, https://github.com/TheRealSavi/iOpenPod).
+"""Build DockHouse's ArtworkDB fixtures and check them with iOpenPod (GPL-3.0-or-later, https://github.com/TheRealSavi/iOpenPod).
 
 Usage (with iOpenPod's dependencies installed):
     python make_artwork_fixtures.py <iOpenPod src dir> <output dir>
@@ -153,7 +153,7 @@ with Image.open(out / "cover-64x48.jpg") as jpeg:
 (out / "encode.iopenpod.json").write_text(json.dumps(encoded, indent=1), encoding="utf-8")
 
 # ---- writing: iOpenPod adding songs with covers / removing songs that have covers ----
-# iOpenPod would also rebuild MediaMonkey's 56-pixel F1061 pictures in the same write (_artwork_geometry); Wheelhouse
+# iOpenPod would also rebuild MediaMonkey's 56-pixel F1061 pictures in the same write (_artwork_geometry); DockHouse
 # deliberately leaves existing covers alone, so that one pass is switched off here and everything else is iOpenPod's.
 import dataclasses  # noqa: E402
 import iPodDB.library.database as _database  # noqa: E402

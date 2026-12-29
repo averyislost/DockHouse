@@ -1,4 +1,4 @@
-"""Generate Wheelhouse's iPod model list from iOpenPod's catalog.
+"""Generate DockHouse's iPod model list from iOpenPod's catalog.
 
 The model list is ported from iOpenPod (GPL-3.0-or-later, https://github.com/TheRealSavi/iOpenPod),
 src/device_registry/data/catalog.py at commit a03fa8d44f1d90c7281723aa54321c08608937fe.
@@ -17,7 +17,7 @@ import sys
 
 COMMIT = "a03fa8d44f1d90c7281723aa54321c08608937fe"
 
-# (iOpenPod family, iOpenPod generation) -> Wheelhouse IpodGeneration member.
+# (iOpenPod family, iOpenPod generation) -> DockHouse IpodGeneration member.
 GENERATIONS = {
     ("iPod", "1st Gen"): "Ipod1",
     ("iPod", "2nd Gen"): "Ipod2",
@@ -161,7 +161,7 @@ class Catalog:
             for k in node.keywords:
                 if k.arg in ("database", "artwork") or k.arg in base and not isinstance(base[k.arg], dict):
                     result[k.arg] = self.eval(k.value, env, where)
-                # Other fields (genius, audio, extras) don't matter to Wheelhouse: left unevaluated.
+                # Other fields (genius, audio, extras) don't matter to DockHouse: left unevaluated.
             return result
         if fn == "_suffixes":
             mapping = self.eval(node.args[0], env, where)
@@ -276,9 +276,9 @@ def main(source, output):
         f"// (iOpenPod, GPL-3.0-or-later, https://github.com/TheRealSavi/iOpenPod) at commit {COMMIT}.",
         "// Do not edit by hand: change the generator and run it again.",
         "// </auto-generated>",
-        "using Wheelhouse.IPod.ArtworkDb;",
+        "using DockHouse.IPod.ArtworkDb;",
         "",
-        "namespace Wheelhouse.IPod.Models;",
+        "namespace DockHouse.IPod.Models;",
         "",
         "public static partial class IpodModelCatalog",
         "{",

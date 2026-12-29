@@ -1,5 +1,5 @@
-# Makes everything a Wheelhouse release needs, in dist\<version>. Uploads nothing. Started by make-release.cmd.
-# -Test makes the "Wheelhouse Installer Test" installer instead, in dist\test, and skips the git checks.
+# Makes everything a DockHouse release needs, in dist\<version>. Uploads nothing. Started by make-release.cmd.
+# -Test makes the "DockHouse Installer Test" installer instead, in dist\test, and skips the git checks.
 # -TestVersion 0.7.1 (with -Test) gives it another version, to try updating.
 param([switch]$Test, [string]$TestVersion)
 $ErrorActionPreference = 'Stop'
@@ -12,7 +12,7 @@ function Test-Step([string]$what) { if ($LASTEXITCODE -ne 0) { Stop-Release "$wh
 $version = ([xml](Get-Content 'Directory.Build.props' -Raw)).Project.PropertyGroup.Version
 if ($Test -and $TestVersion) { $version = $TestVersion }
 if ($version -notmatch '^\d+\.\d+\.\d+$') { Stop-Release "the version in Directory.Build.props isn't three numbers: $version" }
-Write-Host " Wheelhouse $version"
+Write-Host " DockHouse $version"
 
 # --- 1. Is everything here? ---
 $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") |
@@ -36,7 +36,7 @@ $out = Join-Path $root $(if ($Test) { 'dist\test' } else { "dist\$version" })
 $app = Join-Path $root 'dist\app'
 foreach ($folder in $out, $app) { if (Test-Path $folder) { Remove-Item $folder -Recurse -Force } ; New-Item -ItemType Directory $folder | Out-Null }
 Write-Host ' Building the app...'
-& $dotnet publish 'src\Wheelhouse.App\Wheelhouse.App.csproj' -c Release -r win-x64 --self-contained true "-p:Version=$version" -o $app --nologo -v quiet
+& $dotnet publish 'src\DockHouse.App\DockHouse.App.csproj' -c Release -r win-x64 --self-contained true "-p:Version=$version" -o $app --nologo -v quiet
 Test-Step 'Building the app'
 Remove-Item (Join-Path $app '*.pdb')   # for debugging only, and they hold this PC's folder names
 Copy-Item 'tools\ffmpeg\ffmpeg.exe' $app
@@ -51,7 +51,7 @@ Copy-Item (Join-Path $dotnetFolder 'ThirdPartyNotices.txt') (Join-Path $app 'dot
 
 # Nothing personal goes out: the program must not hold this PC's folder names, so not the user name either.
 $latin = [Text.Encoding]::GetEncoding(28591)
-foreach ($file in Get-ChildItem $app -File | Where-Object { $_.Name -like 'Wheelhouse*' -or $_.Name -like 'ffmpeg*' }) {
+foreach ($file in Get-ChildItem $app -File | Where-Object { $_.Name -like 'DockHouse*' -or $_.Name -like 'ffmpeg*' }) {
     if ($latin.GetString([IO.File]::ReadAllBytes($file.FullName)).IndexOf($env:USERNAME, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
         Stop-Release "$($file.Name) has this PC's user name in it (see PathMap in Directory.Build.props)."
     }
@@ -61,13 +61,13 @@ foreach ($file in Get-ChildItem $app -File | Where-Object { $_.Name -like 'Wheel
 Write-Host ' Making the installer...'
 $options = @("/DAppVersion=$version", "/DSource=$app", "/DOutput=$out", '/Qp')
 if ($Test) { $options += '/DTestBuild' }
-& $iscc @options 'tools\release\wheelhouse.iss'
+& $iscc @options 'tools\release\dockhouse.iss'
 Test-Step 'Making the installer'
 if ($Test) { Write-Host " Done: $out" -ForegroundColor Green; exit 0 }
 
 # --- 4. The sources (GPL and LGPL) and the checksums ---
 Write-Host ' Gathering the source code...'
-& git archive --format=zip "--prefix=Wheelhouse-$version/" -o (Join-Path $out "Wheelhouse-$version-source.zip") HEAD
+& git archive --format=zip "--prefix=DockHouse-$version/" -o (Join-Path $out "DockHouse-$version-source.zip") HEAD
 Test-Step 'Packing the source code'
 Compress-Archive -Path 'tools\ffmpeg\source\ffmpeg-9.1.tar.xz', 'tools\ffmpeg\source\lame-3.100.tar.gz', 'tools\ffmpeg\build-ffmpeg.sh', 'tools\ffmpeg\README.txt', 'tools\release\source\taglib-sharp-2.3.0.zip' `
     -DestinationPath (Join-Path $out 'third-party-source.zip') -CompressionLevel NoCompression

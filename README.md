@@ -1,17 +1,17 @@
-# Wheelhouse
+# DockHouse
 
-Your music library, your CDs, and your iPod, all in one place. Wheelhouse is a free, open-source music player for Windows, with a layout that feels familiar, and easy to use. 
+Your music library, your CDs, and your iPod, all in one place. DockHouse is a free, open-source music player for Windows, with a layout that feels familiar, and easy to use. 
 
 **Early version (0.7).** It currently does nearly everything planned for the full release, but it has not gone through large-scale user testing. 
 
 ![The Music view: Cover Flow above the songs of the chosen album](screenshots/cover-flow.png)
 
-## Features of Wheelhouse
+## Features of DockHouse
 
-- **Library**: add your personal music folders (nothing is moved or copied into the application). Wheelhouse reads MP3, AAC/M4A, ALAC, FLAC, WAV, AIFF, Ogg, Opus and WMA. Wheelhouse will keep watching the folders you add for any changes. Wheelhouse has been built to support large music libraries.
+- **Library**: add your personal music folders (nothing is moved or copied into the application). DockHouse reads MP3, AAC/M4A, ALAC, FLAC, WAV, AIFF, Ogg, Opus and WMA. DockHouse will keep watching the folders you add for any changes. DockHouse has been built to support large music libraries.
 - **Views**: Cover Flow and pages for Artists, Albums, Genres and Recently Added, in light or dark, with a choice of accent colours.
 - **Playback**: gapless or crossfade, Up Next, shuffle and repeat, volume levelling, a 10-band equalizer, a sleep timer, a mini player and a full-screen nautical-inspired porthole visualizer. Works with media keys and Windows' own media controls.
-- **Playlists**: standard, and smart playlists with your own rules. You can also describe a playlist in plain words ("an hour of jazz and folk, 4 stars or more") and Wheelhouse makes the rules. Works best with "Genre" filled out in song details. 
+- **Playlists**: standard, and smart playlists with your own rules. You can also describe a playlist in plain words ("an hour of jazz and folk, 4 stars or more") and DockHouse makes the rules. Works best with "Genre" filled out in song details. 
 - **Get Info**: edit the details of one song or hundreds at once, with undo.
 - **Library Checkup** finds missing covers, gaps in albums and duplicates for bulk editing. 
 - **CDs**: play or import CDs as FLAC, ALAC, AAC or MP3. Names and covers are looked up, and songs are checked against the CUETools Database for accuracy. 
@@ -36,49 +36,49 @@ The mini player:
 
 ## Currently supported iPods
 
-iPod syncing in Wheelhouse is ported from [iOpenPod](https://github.com/TheRealSavi/iOpenPod) and builds on its developers' extensive work. In Wheelhouse, it has been successfully tested on the iPod classic 7th generation only. It is switched on for every other iPod Wheelhouse recognises except the 1st and 2nd generation, but **other iPods are untested**, and the iPod nano 5th to 7th generation carries the most risk because syncing it is more complex.
+iPod syncing in DockHouse is ported from [iOpenPod](https://github.com/TheRealSavi/iOpenPod) and builds on its developers' extensive work. In DockHouse, it has been successfully tested on the iPod classic 7th generation only. It is switched on for every other iPod DockHouse recognises except the 1st and 2nd generation, but **other iPods are untested**, and the iPod nano 5th to 7th generation carries the most risk because syncing it is more complex.
 
-Wheelhouse backs up the iPod's song list before every sync. That backup holds no music, but it does hold the list of music on the iPod and its playlists.
+DockHouse backs up the iPod's song list before every sync. That backup holds no music, but it does hold the list of music on the iPod and its playlists.
 
 ## Installing it
 
 You need 64-bit Windows 10 (version 1809) or later.
 
-1. Download **Wheelhouse-Setup-x.y.z.exe** from [the latest release](https://github.com/averyislost/Wheelhouse/releases/latest) and run it. Everything Wheelhouse needs is included.
-2. Windows may say it protected your PC, because the installer isn't signed yet. Choose **More info**, then **Run anyway**. To check that you have the real file, compare the result of `Get-FileHash .\Wheelhouse-Setup-x.y.z.exe` in PowerShell with `SHA256SUMS.txt` on the release page.
+1. Download **DockHouse-Setup-x.y.z.exe** from [the latest release](https://github.com/averyislost/DockHouse/releases/latest) and run it. Everything DockHouse needs is included.
+2. Windows may say it protected your PC, because the installer isn't signed yet. Choose **More info**, then **Run anyway**. To check that you have the real file, compare the result of `Get-FileHash .\DockHouse-Setup-x.y.z.exe` in PowerShell with `SHA256SUMS.txt` on the release page.
 
-To update, run the newer installer. Your library and settings are kept. They are also kept when you uninstall Wheelhouse, unless you choose to delete them.
+To update, run the newer installer. Your library and settings are kept. They are also kept when you uninstall DockHouse, unless you choose to delete them.
 
 ## Building it yourself
 
 1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (free, from Microsoft; choose Windows x64). You don't need Visual Studio.
 2. Download this project (**Code ▸ Download ZIP**) and unzip it somewhere permanent.
-3. Double-click `build.cmd`. It downloads a few packages, builds the app, adds a desktop shortcut and starts Wheelhouse.
+3. Double-click `build.cmd`. It downloads a few packages, builds the app, adds a desktop shortcut and starts DockHouse.
 
-**ffmpeg comes with the installer, but not with the source code.** If you build Wheelhouse yourself, importing CDs and converting songs for the iPod need it; everything else works without it. To make it, see `tools/ffmpeg/build-ffmpeg.sh` and `build-ffmpeg.cmd` (needs [MSYS2](https://www.msys2.org)), then run `build.cmd` again.
+**ffmpeg comes with the installer, but not with the source code.** If you build DockHouse yourself, importing CDs and converting songs for the iPod need it; everything else works without it. To make it, see `tools/ffmpeg/build-ffmpeg.sh` and `build-ffmpeg.cmd` (needs [MSYS2](https://www.msys2.org)), then run `build.cmd` again.
 
 If the build fails, `build-log.txt` opens by itself. To update, replace the files and run `build.cmd` again: your library and settings are kept.
 
 ## Your data and privacy
 
-Your library and settings stay on your PC, in `%LOCALAPPDATA%\Wheelhouse`. There is no account and no tracking. Wheelhouse goes online to look up a CD you put in, when you look up a cover, an artist photo or a podcast, and to check and download the shows you subscribe to. Once a week it asks GitHub whether there is a newer version (**Help ▸ Check for Updates Every Week** turns this off). [NOTICE.md](NOTICE.md) lists every service and what is sent.
+Your library and settings stay on your PC, in `%LOCALAPPDATA%\Wheelhouse` (DockHouse was called Wheelhouse before, and the folder kept its name so nothing is lost). There is no account and no tracking. DockHouse goes online to look up a CD you put in, when you look up a cover, an artist photo or a podcast, and to check and download the shows you subscribe to. Once a week it asks GitHub whether there is a newer version (**Help ▸ Check for Updates Every Week** turns this off). [NOTICE.md](NOTICE.md) lists every service and what is sent.
 
 ## Known limits
 
-- If you build Wheelhouse yourself instead of using the installer, Windows' volume pop-up may call it "Unknown app".
+- If you build DockHouse yourself instead of using the installer, Windows' volume pop-up may call it "Unknown app".
 - Many MP3 files have a small gap at the start and end, so a tiny pause can remain between them. AAC, ALAC and FLAC play truly gapless.
 
 ## For developers
 
 | Project | Role |
 |---|---|
-| `src/Wheelhouse.Core` | Library, scanning, tags, search and sorting, smart playlists, conversion |
-| `src/Wheelhouse.Playback` | Sound output, gapless playback, equalizer, visualizer data |
-| `src/Wheelhouse.Cd` | Reading audio CDs |
-| `src/Wheelhouse.IPod` | Reading and writing iPod databases (ported from iOpenPod) |
-| `src/Wheelhouse.Presentation` | Everything the screens do, without the drawing |
-| `src/Wheelhouse.App` | The WPF app |
-| `tests/Wheelhouse.SelfTest` | The checks: `dotnet run --project tests/Wheelhouse.SelfTest -- --ipod` needs no media files |
+| `src/DockHouse.Core` | Library, scanning, tags, search and sorting, smart playlists, conversion |
+| `src/DockHouse.Playback` | Sound output, gapless playback, equalizer, visualizer data |
+| `src/DockHouse.Cd` | Reading audio CDs |
+| `src/DockHouse.IPod` | Reading and writing iPod databases (ported from iOpenPod) |
+| `src/DockHouse.Presentation` | Everything the screens do, without the drawing |
+| `src/DockHouse.App` | The WPF app |
+| `tests/DockHouse.SelfTest` | The checks: `dotnet run --project tests/DockHouse.SelfTest -- --ipod` needs no media files |
 
 ## What's next
 
@@ -88,6 +88,6 @@ Your library and settings stay on your PC, in `%LOCALAPPDATA%\Wheelhouse`. There
 
 ## Licence and credits
 
-Wheelhouse is free software under the [GNU GPL, version 3 or later](LICENSE), with no warranty. Its iPod support is ported from [iOpenPod](https://github.com/TheRealSavi/iOpenPod). Album and artist information comes from [MusicBrainz](https://musicbrainz.org) ([support them](https://metabrainz.org/donate)). All credits are in [NOTICE.md](NOTICE.md).
+DockHouse is free software under the [GNU GPL, version 3 or later](LICENSE), with no warranty. Its iPod support is ported from [iOpenPod](https://github.com/TheRealSavi/iOpenPod). Album and artist information comes from [MusicBrainz](https://musicbrainz.org) ([support them](https://metabrainz.org/donate)). All credits are in [NOTICE.md](NOTICE.md).
 
-Wheelhouse is not affiliated with or endorsed by Apple. iPod and iTunes are trademarks of Apple Inc.
+DockHouse is not affiliated with or endorsed by Apple. iPod and iTunes are trademarks of Apple Inc.

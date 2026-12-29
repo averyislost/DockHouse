@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/DockHouse.Core/DockHouse.Core.csproj" />
+    <ProjectReference Include="../../src/DockHouse.Playback/DockHouse.Playback.csproj" />
+    <ProjectReference Include="../../src/DockHouse.Presentation/DockHouse.Presentation.csproj" />
+    <ProjectReference Include="../../src/DockHouse.IPod/DockHouse.IPod.csproj" />
+    <ProjectReference Include="../../src/DockHouse.Cd/DockHouse.Cd.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- iTunesDB fixtures from iOpenPod (GPL-3.0-or-later) plus iOpenPod's parse of each, used as expected results. -->
+    <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

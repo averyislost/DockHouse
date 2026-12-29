@@ -1,9 +1,9 @@
 @echo off
 setlocal
-title Build Wheelhouse's ffmpeg
+title Build DockHouse's ffmpeg
 cd /d "%~dp0"
 
-rem Rarely needed: only when FFmpeg or LAME is updated, or Wheelhouse needs another format. build.cmd doesn't run this.
+rem Rarely needed: only when FFmpeg or LAME is updated, or DockHouse needs another format. build.cmd doesn't run this.
 
 if not exist "C:\msys64\msys2_shell.cmd" (
     echo  MSYS2 isn't installed in C:\msys64. It's free from https://www.msys2.org
@@ -22,7 +22,7 @@ if errorlevel 1 (
 )
 
 echo.
-echo  Made tools\ffmpeg\ffmpeg-small.exe. Wheelhouse doesn't use this new one until it's copied over
+echo  Made tools\ffmpeg\ffmpeg-small.exe. DockHouse doesn't use this new one until it's copied over
 echo  tools\ffmpeg\ffmpeg.exe ^(test it first: ask Claude^) and build.cmd is run again.
 pause
 exit /b 0

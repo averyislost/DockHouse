@@ -1,12 +1,12 @@
-"""Make the CD ripping fixtures (tests/Wheelhouse.SelfTest/Fixtures/Cd/*.json).
+"""Make the CD ripping fixtures (tests/DockHouse.SelfTest/Fixtures/Cd/*.json).
 
 An independent, deliberately plain Python implementation of the disc ids and CUETools Database checksums that
-src/Wheelhouse.Cd implements in C#. The C# checks compare against what this script writes, so the two must
+src/DockHouse.Cd implements in C#. The C# checks compare against what this script writes, so the two must
 agree although they were written separately.
 
 Usage (no network, no CD drive, standard library only):
     py -I make_cd_fixtures.py [output folder]
-The output folder defaults to tests/Wheelhouse.SelfTest/Fixtures/Cd next to this script's repository.
+The output folder defaults to tests/DockHouse.SelfTest/Fixtures/Cd next to this script's repository.
 
 Rules followed (public descriptions of the algorithms, as implemented by well-known open-source rippers
 such as whipper / morituri and CUETools):
@@ -115,7 +115,7 @@ def ctdb_crc(data, is_first, is_last, disc_sectors):
 
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
-    out_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, "..", "Wheelhouse.SelfTest", "Fixtures", "Cd")
+    out_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, "..", "DockHouse.SelfTest", "Fixtures", "Cd")
     os.makedirs(out_dir, exist_ok=True)
 
     tocs = []

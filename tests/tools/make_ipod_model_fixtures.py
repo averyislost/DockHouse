@@ -1,5 +1,5 @@
 """Writes Fixtures/iPodModels/<name>.json: made-up iPod databases like the ones iTunes writes for each iPod model, with
-random edits applied by iOpenPod. Every step holds the edit and the SHA-256 of iOpenPod's result; Wheelhouse makes the
+random edits applied by iOpenPod. Every step holds the edit and the SHA-256 of iOpenPod's result; DockHouse makes the
 same edits and must get the same bytes (IpodModelWriteTests).
 
 Usage: python make_ipod_model_fixtures.py <iOpenPod src dir> <output dir> [folder for the full databases, to debug with] [writes|podcasts|doubles|saves|nanos]
@@ -163,7 +163,7 @@ def write(data, model, step, databases=None):
             pls = tuple(x for x in pls if x.playlist_id != p["id"])
         else:
             pls = tuple(dataclasses.replace(x, name=p["name"], entries=playlist_entries(ids, x.entries)) if x.playlist_id == p["id"] else x for x in pls)
-    # Podcasts are put in order when they come, go or change shows (Wheelhouse's rule; iOpenPod's app does it in every sync that has any).
+    # Podcasts are put in order when they come, go or change shows (DockHouse's rule; iOpenPod's app does it in every sync that has any).
     old = {t.track_id: t for t in snap.tracks if t.metadata.podcast}
     now = {t.track_id: t for t in tracks if t.metadata.podcast}
     normalize = bool(now) and (list(old) != list(now) or any(old[i].album != t.album for i, t in now.items()))
@@ -415,8 +415,8 @@ def all_writes():
     for seed in range(6):
         scenario(f"hash58-albumorder-{seed}", CLASSIC, 100 + seed, album_index=True)
     scenario("hash58-plain", CLASSIC, 200, itunes=False)
-    # Databases iTunes wrote (iOpenPod's own captures, already among Wheelhouse's fixtures).
-    captures = Path(__file__).parents[1] / "Wheelhouse.SelfTest" / "Fixtures" / "iTunesDB"
+    # Databases iTunes wrote (iOpenPod's own captures, already among DockHouse's fixtures).
+    captures = Path(__file__).parents[1] / "DockHouse.SelfTest" / "Fixtures" / "iTunesDB"
     for n, file in enumerate(sorted(captures.glob("captured-album-index-*.b64"))):
         scenario(file.stem, CLASSIC, 800 + n, captured=base64.b64decode(file.read_text()))
     OLD = {"checksum": "none", "version": 0x13, "podcasts": True}       # iPod 4, mini 1, nano 1 and 2
@@ -443,7 +443,7 @@ def all_podcasts():
         scenario(f"podcasts-old-{seed}", OLD, 1100 + seed, podcasts=True, itunes=seed % 2 == 1)
         scenario(f"podcasts-video-{seed}", VIDEO, 1200 + seed, podcasts=True)
         scenario(f"podcasts-grow-{seed}", OLD if seed % 2 else VIDEO, 1400 + seed, podcasts="later", made_as=0x12)
-    captures = Path(__file__).parents[1] / "Wheelhouse.SelfTest" / "Fixtures" / "iTunesDB"
+    captures = Path(__file__).parents[1] / "DockHouse.SelfTest" / "Fixtures" / "iTunesDB"
     for n, file in enumerate(sorted(captures.glob("captured-album-index-*.b64"))):
         scenario("podcasts-" + file.stem, CLASSIC, 1300 + n, captured=base64.b64decode(file.read_text()), podcasts=True)
 
