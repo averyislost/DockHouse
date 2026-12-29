@@ -55,7 +55,8 @@ public sealed class CdRipper(MusicLibrary library, ICtdbLookup ctdb, IRipEncoder
     /// <summary>Songs being read, or read but not yet written to a temp file.</summary>
     private const int SongsAhead = 2;
 
-    private const string WorkPrefix = "wheelhouse-rip-";
+    private const string WorkPrefix = "dockhouse-rip-";
+    private const string OldWorkPrefix = "wheelhouse-rip-";   // version 0.7.0 and earlier: still cleared away
     /// <summary>A file in the work folder, held open while its import runs (<see cref="DeleteAbandoned"/>).</summary>
     private const string InUse = "in-use";
 
@@ -108,9 +109,9 @@ public sealed class CdRipper(MusicLibrary library, ICtdbLookup ctdb, IRipEncoder
     {
         try
         {
-            foreach (var folder in new DirectoryInfo(temp).GetDirectories(WorkPrefix + "*"))
+            foreach (var (prefix, folder) in new[] { WorkPrefix, OldWorkPrefix }.SelectMany(p => new DirectoryInfo(temp).GetDirectories(p + "*"), (p, f) => (p, f)))
             {
-                var id = folder.Name[WorkPrefix.Length..];
+                var id = folder.Name[prefix.Length..];
                 if (id.Length != 8 || !id.All(char.IsAsciiHexDigit) || folder.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
                 if (Abandoned(folder)) DeleteFolder(folder.FullName);
             }

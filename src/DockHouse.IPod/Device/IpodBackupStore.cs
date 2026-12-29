@@ -11,7 +11,7 @@ namespace DockHouse.IPod.Device;
 public enum IpodBackupReason { Unknown, Sync, Removal, Restore, Manual }
 
 /// <summary>
-/// What <c>wheelhouse-backup.json</c> in a backup says. <see cref="Owner"/> is <see cref="IpodIdentity.FileKey"/> (a hash, as the
+/// What <c>dockhouse-backup.json</c> in a backup says. <see cref="Owner"/> is <see cref="IpodIdentity.FileKey"/> (a hash, as the
 /// device records are named by): never a serial number or GUID.
 /// </summary>
 public sealed class IpodBackupLabel
@@ -45,7 +45,9 @@ public sealed record IpodBackupInfo(string Folder, DateTime Made, long Bytes, Ip
 /// </summary>
 public sealed partial class IpodBackupStore(string? root = null)
 {
-    public const string LabelFile = "wheelhouse-backup.json";
+    public const string LabelFile = "dockhouse-backup.json";
+    /// <summary>The label's name in version 0.7.0 and earlier; renamed when it is read.</summary>
+    public const string OldLabelFile = "wheelhouse-backup.json";
     private const string Deleting = ".deleting";
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
     private static readonly ConcurrentDictionary<string, bool> MadeNow = new(StringComparer.OrdinalIgnoreCase);
@@ -180,7 +182,8 @@ public sealed partial class IpodBackupStore(string? root = null)
             return Directory.Exists(Path.Combine(control, "iTunes")) && !IsLink(folder) && !IsLink(control)
                 && Directory.EnumerateFileSystemEntries(folder).All(e => Path.GetFileName(e) is var n
                     && (n.Equals("iPod_Control", StringComparison.OrdinalIgnoreCase) || n.Equals(LabelFile, StringComparison.OrdinalIgnoreCase)
-                        || n.Equals(LabelFile + ".tmp", StringComparison.OrdinalIgnoreCase)))
+                        || n.Equals(LabelFile + ".tmp", StringComparison.OrdinalIgnoreCase) || n.Equals(OldLabelFile, StringComparison.OrdinalIgnoreCase)
+                        || n.Equals(OldLabelFile + ".tmp", StringComparison.OrdinalIgnoreCase)))
                 && Directory.EnumerateFileSystemEntries(control).All(e => IpodBackup.Folders.Contains(Path.GetFileName(e), StringComparer.OrdinalIgnoreCase));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
@@ -209,6 +212,12 @@ public sealed partial class IpodBackupStore(string? root = null)
     private static IpodBackupLabel? ReadLabel(string folder)
     {
         var file = Path.Combine(folder, LabelFile);
+        var old = Path.Combine(folder, OldLabelFile);
+        if (!File.Exists(file) && File.Exists(old))
+        {
+            try { File.Move(old, file); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { file = old; }
+        }
         try { return File.Exists(file) ? JsonSerializer.Deserialize<IpodBackupLabel>(File.ReadAllBytes(file), Json) : null; }
         catch (JsonException) { return null; }
     }
@@ -218,6 +227,8 @@ public sealed partial class IpodBackupStore(string? root = null)
         var file = Path.Combine(folder, LabelFile);
         File.WriteAllBytes(file + ".tmp", JsonSerializer.SerializeToUtf8Bytes(label, Json));
         File.Move(file + ".tmp", file, overwrite: true);
+        try { File.Delete(Path.Combine(folder, OldLabelFile)); }   // there only if it couldn't be renamed
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     private static void TryWriteLabel(string folder, IpodBackupLabel label)

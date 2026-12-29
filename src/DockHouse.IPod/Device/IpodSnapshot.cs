@@ -11,7 +11,7 @@ public sealed class IpodSnapshot
     public required ITunesDatabase Database { get; init; }
     /// <summary>SHA-256 of iTunesDB + "Play Counts" (absent = empty) as read; the runner compares it before saving.</summary>
     public required string Fingerprint { get; init; }
-    /// <summary>A .wheelhouse-recovery folder with content exists (an earlier save was interrupted).</summary>
+    /// <summary>A recovery folder with content exists (an earlier save was interrupted).</summary>
     public required bool NeedsRecovery { get; init; }
     public required bool HasPendingPlayCounts { get; init; }
     public required TimeSpan HeaderTimeZoneOffset { get; init; }
@@ -46,14 +46,13 @@ public sealed class IpodSnapshot
         sha.AppendData(BitConverter.GetBytes((long)(playCounts?.Length ?? 0)));
         if (playCounts is not null) sha.AppendData(playCounts);
 
-        var recovery = Path.Combine(ipodRoot, IpodTransaction.RecoveryFolder);
         var drive = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(ipodRoot))!);
         return new IpodSnapshot
         {
             Root = ipodRoot,
             Database = merged,
             Fingerprint = Convert.ToHexString(sha.GetHashAndReset()),
-            NeedsRecovery = Directory.Exists(recovery) && Directory.EnumerateFileSystemEntries(recovery).Any(),
+            NeedsRecovery = IpodTransaction.IsUnfinished(ipodRoot),
             HasPendingPlayCounts = playCounts is not null,
             HeaderTimeZoneOffset = document.HeaderTimeZoneOffset,
             FreeBytes = drive.AvailableFreeSpace,

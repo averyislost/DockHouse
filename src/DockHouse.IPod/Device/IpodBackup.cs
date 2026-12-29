@@ -8,8 +8,9 @@ public static class IpodBackup
 {
     public static readonly string[] Folders = ["iTunes", "Artwork", "Device"];
 
-    public static string DefaultBackupRoot =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Wheelhouse", "iPod Backups");
+    /// <summary>The app sets this at its start to the folder inside its data folder.</summary>
+    public static string DefaultBackupRoot { get; set; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DockHouse", "iPod Backups");
 
     /// <summary>
     /// Copy the database folders into <c>backupRoot\yyyy-MM-dd HHmmss\iPod_Control\…</c> and return that folder.

@@ -214,9 +214,8 @@ public class IpodDeviceRecordStore
     private readonly string _folder;
     private readonly object _ioLock = new();
 
-    /// <summary>The usual place: %LOCALAPPDATA%\Wheelhouse\Devices.</summary>
-    public static string DefaultFolder => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Wheelhouse", "Devices");
+    /// <summary>The usual place: %LOCALAPPDATA%\DockHouse\Devices.</summary>
+    public static string DefaultFolder => Path.Combine(DockHouse.Core.Library.DataFolder.Current, "Devices");
 
     public IpodDeviceRecordStore(string folder)
     {

@@ -42,7 +42,7 @@ public static class IpodSyncCommands
     {
         var device = IpodDevice.TryOpen(root);
         if (device is null) { o.WriteLine("No iPod_Control\\iTunes\\iTunesDB there."); return 1; }
-        libraryPath ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Wheelhouse", "library.json");
+        libraryPath ??= Path.Combine(DockHouse.Core.Library.DataFolder.Current, "library.json");
         if (!File.Exists(libraryPath)) { o.WriteLine($"No library file at {libraryPath}."); return 1; }
 
         var temp = Directory.CreateTempSubdirectory("dockhouse-plan-").FullName;

@@ -64,8 +64,7 @@ internal sealed class IpodWriteSession(string root, IpodDeviceRecordStore record
         }
 
         // Finishing an interrupted sync writes to the iPod, so it gets a backup first, and from then on "Nothing was changed" is not true.
-        var recovery = Path.Combine(root, IpodTransaction.RecoveryFolder);
-        if (Directory.Exists(recovery) && Directory.EnumerateFileSystemEntries(recovery).Any())
+        if (IpodTransaction.IsUnfinished(root))
         {
             BackUp();
             progress?.Report(new IpodSyncProgress("Finishing an earlier sync that was interrupted", 0, 0, null));

@@ -3,12 +3,14 @@
 #ifndef AppVersion
   #error Run make-release.cmd instead.
 #endif
-; The app was called Wheelhouse before. Its data folder, ids and mutex keep that name, so an update finds the library and the old version.
+; The app was called Wheelhouse before. Its id and mutex stay as they were, so an update finds the old version. The app itself moves the
+; data folder from OldDataFolder to DataFolder when it starts (Core/Library/DataFolder.cs).
 #ifdef TestBuild
   #define AppName "DockHouse Installer Test"
   #define Id "4C0B1E57-93A6-4B0E-8D55-6E1B6F0D7A21"
   #define OldName "Wheelhouse Installer Test"
-  #define DataFolder "Wheelhouse Installer Test Data"
+  #define DataFolder "DockHouse Installer Test Data"
+  #define OldDataFolder "Wheelhouse Installer Test Data"
   #define SetupName "DockHouse-Installer-Test"
   #define ModelId "averyislost.DockHouseInstallerTest"
 #else
@@ -16,7 +18,8 @@
   ; Never change this id: it is how a newer installer finds the older one, also from when it was Wheelhouse.
   #define Id "D73E9821-EB7B-4642-AE1C-A6FA1416CDCC"
   #define OldName "Wheelhouse"
-  #define DataFolder "Wheelhouse"
+  #define DataFolder "DockHouse"
+  #define OldDataFolder "Wheelhouse"
   #define SetupName "DockHouse-Setup"
   #define ModelId "averyislost.DockHouse"
 #endif
@@ -30,7 +33,7 @@ AppPublisher=averyislost
 AppPublisherURL=https://github.com/averyislost/DockHouse
 AppSupportURL=https://github.com/averyislost/DockHouse/issues
 VersionInfoVersion={#AppVersion}
-; For this person only, so Windows doesn't ask for an administrator. Not %LOCALAPPDATA%\Wheelhouse: that is the library.
+; For this person only, so Windows doesn't ask for an administrator. Not %LOCALAPPDATA%\DockHouse: that is the library.
 PrivilegesRequired=lowest
 DefaultDirName={localappdata}\Programs\{#AppName}
 DisableDirPage=yes
@@ -118,8 +121,17 @@ begin
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Old: String;
 begin
   if (CurUninstallStep = usPostUninstall) and DeleteData then
+  begin
+    // Updated but never started since: the library is still in the old folder. Only with our own files in it.
+    Old := ExpandConstant('{localappdata}\{#OldDataFolder}');
+    if FileExists(Old + '\wheelhouse.log') and FileExists(Old + '\library.json') then
+      DelTree(Old, True, True, True);
+    if DirExists(ExpandConstant('{localappdata}\{#DataFolder}')) then
     if not DelTree(ExpandConstant('{localappdata}\{#DataFolder}'), True, True, True) then
       SuppressibleMsgBox('Some of your DockHouse files couldn''t be deleted. They are in:' + #13#10 + ExpandConstant('{localappdata}\{#DataFolder}'), mbInformation, MB_OK, IDOK);
+  end;
 end;

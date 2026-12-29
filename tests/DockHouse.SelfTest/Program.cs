@@ -137,11 +137,11 @@ if (args.Length == 2 && args[0] == "--ipod-make-test-album")
 if (args.Length >= 2 && args[0] == "--ipod-sync-plan") return IpodSyncCommands.PlanCommand(args[1..]);
 // `-- --ipod-sync-fake <backup folder> <media folder>`: the whole sync flow on a fake iPod made from a backup copy, in a temp folder.
 if (args.Length == 3 && args[0] == "--ipod-sync-fake") return IpodSyncCommands.FakeCommand(args[1], args[2]);
-// `-- --ipod-backup <iPod root, e.g. E:\>`: copy its database folders to %LOCALAPPDATA%\Wheelhouse\iPod Backups (read-only on the iPod).
+// `-- --ipod-backup <iPod root, e.g. E:\>`: copy its database folders to %LOCALAPPDATA%\DockHouse\iPod Backups (read-only on the iPod).
 if (args.Length == 2 && args[0] == "--ipod-backup")
 {
     var device = DockHouse.IPod.Device.IpodDevice.TryOpen(args[1]) ?? throw new ArgumentException("No iPod_Control\\iTunes\\iTunesDB there.");
-    Console.WriteLine(DockHouse.IPod.Device.IpodBackup.Create(device));
+    Console.WriteLine(DockHouse.IPod.Device.IpodBackup.Create(device, Path.Combine(DockHouse.Core.Library.DataFolder.Current, "iPod Backups")));
     return 0;
 }
 

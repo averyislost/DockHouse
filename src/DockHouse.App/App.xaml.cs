@@ -37,20 +37,30 @@ public partial class App : Application
 
     public static bool IsDark { get; private set; }
 
-    /// <summary>%LOCALAPPDATA%\Wheelhouse: library.json (+ backups), settings.json, artwork cache, log.
-    /// The app was called Wheelhouse before; never rename this folder, or people's libraries seem gone.</summary>
-    public static string DataFolder { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Wheelhouse");
+    /// <summary>%LOCALAPPDATA%\DockHouse: library.json (+ backups), settings.json, artwork cache, log. Set at the start, which also
+    /// moves the folder of version 0.7.0 and earlier (<see cref="Core.Library.DataFolder"/>).</summary>
+    public static string DataFolder { get; private set; } = "";
 
     protected override void OnStartup(StartupEventArgs e)
     {
-        _running = new Mutex(false, "averyislost.Wheelhouse.Running");   // the installer waits while this exists (tools/release/dockhouse.iss)
+        _running = new Mutex(false, "averyislost.Wheelhouse.Running", out var onlyCopy);   // the installer waits while this exists (tools/release/dockhouse.iss)
 #if !DEBUG
         NativeMethods.SetCurrentProcessExplicitAppUserModelID("averyislost.DockHouse");   // before any window; the same as the Start menu shortcut's
 #endif
         base.OnStartup(e);
+        var dataPlace = Core.Library.DataFolder.Usual;
+#if DEBUG
+        // A Debug build never moves the real folder: the installed version may still look for it under the old name.
+        // DOCKHOUSE_DEBUG_APPDATA=<folder> uses that folder in place of %LOCALAPPDATA%, moving included.
+        var ownPlace = Environment.GetEnvironmentVariable("DOCKHOUSE_DEBUG_APPDATA");
+        onlyCopy = ownPlace is { Length: > 0 };
+        if (onlyCopy) dataPlace = ownPlace!;
+#endif
+        DataFolder = Core.Library.DataFolder.Use(dataPlace, mayMove: onlyCopy, out var notMoved);
+        IpodBackup.DefaultBackupRoot = Path.Combine(DataFolder, "iPod Backups");
         Directory.CreateDirectory(DataFolder);
-        Log.Initialize(Path.Combine(DataFolder, "wheelhouse.log"));
+        Log.Initialize(Path.Combine(DataFolder, Core.Library.DataFolder.LogName));
+        if (notMoved is not null) Log.Info("The data folder couldn't be moved to its new name yet: " + notMoved);
         Log.Info("Starting DockHouse " + typeof(App).Assembly.GetName().Version);
 
         DispatcherUnhandledException += OnDispatcherUnhandledException;
@@ -178,7 +188,7 @@ public partial class App : Application
         }
         else
         {
-            var records = new IpodDeviceRecordStore(IpodDeviceRecordStore.DefaultFolder);   // %LOCALAPPDATA%\Wheelhouse\Devices
+            var records = new IpodDeviceRecordStore(IpodDeviceRecordStore.DefaultFolder);   // %LOCALAPPDATA%\DockHouse\Devices
             Func<string, IpodGuid?> guid = root => IpodDevice.TryOpen(root)?.ResolveFirewireGuid();
             // Which iPod model it is (read-only): only the models DockHouse supports are synced.
             Func<string, IpodModelResult> model = root => IpodDevice.TryOpen(root)?.IdentifyModel() ?? IpodModelResult.Unknown;
@@ -303,7 +313,7 @@ public partial class App : Application
 #endif
 
     /// <summary>Debug builds only: hooks the DEVICES list to the practice iPod. No real drive, record store or runner
-    /// is made, so %LOCALAPPDATA%\Wheelhouse\Devices is never created or used. Does nothing in Release.</summary>
+    /// is made, so %LOCALAPPDATA%\DockHouse\Devices is never created or used. Does nothing in Release.</summary>
     private void AttachPracticeIpod(MusicLibrary library, IUiServices ui, AppSettings settings, Action saveSettings, CdPlaybackDrives cdPlayback)
     {
 #if DEBUG
@@ -465,7 +475,7 @@ public partial class App : Application
         Log.Error("Unhandled (UI)", e.Exception);
         e.Handled = true;
         var text = "Something went wrong, but DockHouse will keep running.\n\n" + e.Exception.Message +
-                   "\n\nDetails were saved to:\n" + Path.Combine(DataFolder, "wheelhouse.log");
+                   "\n\nDetails were saved to:\n" + Path.Combine(DataFolder, Core.Library.DataFolder.LogName);
         // Over a window that is on screen, so it can't open behind the always-on-top mini player. (Not by switching back
         // to the full window: the error may have come from that switch.)
         var owner = Windows.OfType<Window>().FirstOrDefault(w => w.IsActive && w.IsVisible)

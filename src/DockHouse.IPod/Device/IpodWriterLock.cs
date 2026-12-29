@@ -20,7 +20,7 @@ public sealed class IpodWriterLock : IDisposable
     {
         ArgumentException.ThrowIfNullOrEmpty(identity);
         var hash = IpodIdentity.FileKey(identity);
-        var dir = Path.Combine(Path.GetTempPath(), "wheelhouse-ipod-locks");
+        var dir = Path.Combine(Path.GetTempPath(), "dockhouse-ipod-locks");
         try
         {
             Directory.CreateDirectory(dir);

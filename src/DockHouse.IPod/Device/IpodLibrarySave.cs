@@ -97,8 +97,7 @@ public sealed partial class IpodLibrarySave
     /// <summary>Read the iPod's database. Refuses play-history files that aren't ported yet (they'd be lost).</summary>
     public static IpodLibrarySave Open(string ipodRoot)
     {
-        var tx = Path.Combine(ipodRoot, IpodTransaction.RecoveryFolder);
-        if (Directory.Exists(tx) && Directory.EnumerateFileSystemEntries(tx).Any())
+        if (IpodTransaction.IsUnfinished(ipodRoot))
             IpodTransaction.Recover(ipodRoot);
         var itunes = Path.Combine(ipodRoot, "iPod_Control", "iTunes");
         if (FindBlocker(itunes) is { } blocker) throw new NotSupportedException(blocker);

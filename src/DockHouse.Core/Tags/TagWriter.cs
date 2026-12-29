@@ -174,7 +174,7 @@ public static class TagWriter
         }
     }
 
-    internal const string TempEnding = ".wheelhouse-tmp";
+    internal const string TempEnding = ".dockhouse-tmp";
 
     /// <summary>The pictures with this as the front cover: first, in place of the old one (and of pictures of no stated kind, which
     /// are old covers too). A back cover, a booklet page or a photo of the artist stays.</summary>

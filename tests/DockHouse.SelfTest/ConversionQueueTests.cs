@@ -89,7 +89,7 @@ public static class ConversionQueueTests
         t.True("queue: songs start in the order given", fake.Started.Order().SequenceEqual(songs.Select(s => s.Item1.Id))
             && fake.Started.Select((id, i) => Math.Abs(id - (i + 1)) <= 1).All(x => x), string.Join(",", fake.Started));
         var folder = queue.Folder;
-        t.True("queue: its folder is named Wheelhouse-convert-*", Path.GetFileName(folder).StartsWith("Wheelhouse-convert-"));
+        t.True("queue: its folder is named DockHouse-convert-*", Path.GetFileName(folder).StartsWith("DockHouse-convert-"));
         queue.Dispose();
         t.True("queue: Dispose removes its temp folder", !Directory.Exists(folder));
     }
@@ -215,10 +215,12 @@ public static class ConversionQueueTests
         File.WriteAllText(Path.Combine(stale, "1.mp3"), "x");
         var fresh = Directory.CreateDirectory(Path.Combine(temp, ConversionQueue.FolderPrefix + "new")).FullName;
         var other = Directory.CreateDirectory(Path.Combine(temp, "Something-else")).FullName;
+        var older = Directory.CreateDirectory(Path.Combine(temp, ConversionQueue.OldFolderPrefix + "old")).FullName;   // from 0.7.0
         Directory.SetLastWriteTimeUtc(stale, DateTime.UtcNow.AddDays(-2));
+        Directory.SetLastWriteTimeUtc(older, DateTime.UtcNow.AddDays(-2));
         Directory.SetLastWriteTimeUtc(other, DateTime.UtcNow.AddDays(-2));
         using (var queue = new ConversionQueue(fake, temp, 1, 10, long.MaxValue, () => long.MaxValue))
             t.True("queue: starting sweeps its own leftover folders older than a day, nothing else",
-                !Directory.Exists(stale) && Directory.Exists(fresh) && Directory.Exists(other) && Directory.Exists(queue.Folder));
+                !Directory.Exists(stale) && !Directory.Exists(older) && Directory.Exists(fresh) && Directory.Exists(other) && Directory.Exists(queue.Folder));
     }
 }

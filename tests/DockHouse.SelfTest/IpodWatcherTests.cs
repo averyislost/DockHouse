@@ -184,7 +184,7 @@ public static class IpodWatcherTests
         // Drives holding DockHouse's own data or a music folder are never ejected.
         Reset();
         var guarded = new DriveEjector(path => (volume = new FakeVolume(log), 0), sleeps.Add, systemDrive: "C:\\",
-            protectedPaths: () => [@"D:\Users\someone\AppData\Local\Wheelhouse", @"f:\Music", "", @"\\server\share\Music"]);
+            protectedPaths: () => [@"D:\Users\someone\AppData\Local\DockHouse", @"f:\Music", "", @"\\server\share\Music"]);
         t.True("eject: the drive holding DockHouse's data is refused", guarded.Eject("D:\\") == DriveEjector.HoldsYourFiles && log.Count == 0);
         t.True("eject: a drive holding a music folder is refused, whatever the letter's case", guarded.Eject("F:") == DriveEjector.HoldsYourFiles && log.Count == 0);
         t.True("eject: other drives still eject", guarded.Eject("E:\\") is null && log.Contains("eject"));

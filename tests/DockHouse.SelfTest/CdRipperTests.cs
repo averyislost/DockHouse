@@ -989,12 +989,12 @@ internal static class CdRipperTests
             if (old) Directory.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddDays(-3));
             return path;
         }
-        var crashed = Folder("wheelhouse-rip-0123abcd", marker: true);
+        var crashed = Folder("dockhouse-rip-0123abcd", marker: true);
         var oldWithout = Folder("wheelhouse-rip-00000001", marker: false, old: true);
-        var justMade = Folder("wheelhouse-rip-00000002", marker: false);
-        var other = Folder("wheelhouse-rip-mine", marker: true, old: true);
-        var another = Folder("wheelhouse-ripped-0123abcd", marker: true, old: true);
-        var running = Folder("wheelhouse-rip-0123abce", marker: true, old: true);
+        var justMade = Folder("dockhouse-rip-00000002", marker: false);
+        var other = Folder("dockhouse-rip-mine", marker: true, old: true);
+        var another = Folder("dockhouse-ripped-0123abcd", marker: true, old: true);
+        var running = Folder("dockhouse-rip-0123abce", marker: true, old: true);
         var part = Path.Combine(rig.Music, "~0123abcd.part");
         File.WriteAllText(part, "x");
         using (new FileStream(Path.Combine(running, "in-use"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))

@@ -151,6 +151,7 @@ public static class IpodTests
         PaneLayoutTests.Run(t);   // not iPod, but part of the everyday `-- --ipod` run
         PracticeModeTests.Run(t);
         MenuStateTests.Run(t);
+        DataFolderTests.Run(t);          // the data folder of 0.7.0 and earlier gets its new name
         SavedFilesTests.Run(t);          // files saved by earlier versions still open
         PlaylistWordsTests.RunAsync(t).GetAwaiter().GetResult();   // playlists from a description
         SongFileTests.Run(t);            // Apple Lossless files Windows refuses

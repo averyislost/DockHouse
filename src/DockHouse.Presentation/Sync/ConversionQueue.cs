@@ -19,7 +19,9 @@ public sealed class ConversionQueue : IDisposable
     public const string NoRoom = "there isn't enough free space on your PC to convert it";
     /// <summary>Leftover folders of this kind (from a crash) older than this are swept when a queue starts.</summary>
     public static readonly TimeSpan StaleAfter = TimeSpan.FromDays(1);
-    public const string FolderPrefix = "Wheelhouse-convert-";
+    public const string FolderPrefix = "DockHouse-convert-";
+    /// <summary>In version 0.7.0 and earlier: still cleared away.</summary>
+    public const string OldFolderPrefix = "Wheelhouse-convert-";
 
     private readonly IAudioConverter _converter;
     private readonly int _parallelism;
@@ -82,7 +84,7 @@ public sealed class ConversionQueue : IDisposable
         try
         {
             if (!Directory.Exists(tempRoot)) return;
-            foreach (var dir in Directory.EnumerateDirectories(tempRoot, FolderPrefix + "*"))
+            foreach (var dir in new[] { FolderPrefix, OldFolderPrefix }.SelectMany(p => Directory.EnumerateDirectories(tempRoot, p + "*")))
             {
                 try
                 {

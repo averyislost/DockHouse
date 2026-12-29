@@ -24,7 +24,7 @@ if not errorlevel 1 (
 rem The app was called Wheelhouse before. Both use the same library, so they mustn't run together.
 tasklist /fi "imagename eq Wheelhouse.exe" 2>nul | find /i "Wheelhouse.exe" >nul
 if not errorlevel 1 (
-    echo  Wheelhouse, the old version of DockHouse, is running. Please close it, then press any key to continue.
+    echo  The old version of DockHouse is running. Please close it, then press any key to continue.
     pause >nul
 )
 

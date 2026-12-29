@@ -39,8 +39,14 @@ public sealed record IpodPrecondition(string Path, string? Sha256);
 /// </summary>
 public sealed class IpodTransaction
 {
-    // The app's old name, on purpose: a save the older version left unfinished must still be found.
-    public const string RecoveryFolder = ".wheelhouse-recovery";
+    public const string RecoveryFolder = ".dockhouse-recovery";
+    /// <summary>The name in version 0.7.0 and earlier. Still looked for: a save it left unfinished must be put right.</summary>
+    public const string OldRecoveryFolder = ".wheelhouse-recovery";
+
+    /// <summary>An earlier save was interrupted, so <see cref="Recover"/> has something to do. Only looks.</summary>
+    public static bool IsUnfinished(string ipodRoot) => new[] { RecoveryFolder, OldRecoveryFolder }.Select(f => System.IO.Path.Combine(ipodRoot, f))
+        .Any(f => Directory.Exists(f) && Directory.EnumerateFileSystemEntries(f).Any());
+
     private const string JournalName = "transaction.json";
 
     private readonly string _root;
@@ -204,9 +210,11 @@ public sealed class IpodTransaction
     /// Finish any unfinished change left on the iPod: undo it if it was being published, otherwise just clean up.
     /// Returns true if something was undone.
     /// </summary>
-    public static bool Recover(string ipodRoot)
+    public static bool Recover(string ipodRoot) => RecoverIn(ipodRoot, OldRecoveryFolder) | RecoverIn(ipodRoot, RecoveryFolder);
+
+    private static bool RecoverIn(string ipodRoot, string recoveryFolder)
     {
-        var parent = System.IO.Path.Combine(ipodRoot, RecoveryFolder);
+        var parent = System.IO.Path.Combine(ipodRoot, recoveryFolder);
         if (!Directory.Exists(parent)) return false;
         var undone = false;
         var tx = new IpodTransaction(ipodRoot);

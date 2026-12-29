@@ -12,7 +12,7 @@ public static class IpodWriterLockTests
         Console.WriteLine("iPod writer lock:");
         var run = Guid.NewGuid().ToString("N");
         var id = "test-volume-identity-" + run;
-        var lockDir = Path.Combine(Path.GetTempPath(), "wheelhouse-ipod-locks");
+        var lockDir = Path.Combine(Path.GetTempPath(), "dockhouse-ipod-locks");
         string FileFor(string identity) =>
             Path.Combine(lockDir, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity))).ToLowerInvariant() + ".lock");
 
