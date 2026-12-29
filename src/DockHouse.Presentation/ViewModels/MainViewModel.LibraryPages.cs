@@ -107,10 +107,17 @@ public sealed partial class MainViewModel
 
         LibraryPageViewModel Make(LibraryPageKind kind, string title)
         {
-            var page = new LibraryPageViewModel(kind, title, Row, PlayFrom);
+            var page = new LibraryPageViewModel(kind, title, Row, PlayFrom, PlayPause);
             page.SelectionChanged += (_, _) => { if (ReferenceEquals(page, CurrentTilePage)) SelectedRows = page.SelectedSongs.ToList(); };
             return page;
         }
+    }
+
+    /// <summary>Tells the pages which album is playing. Not for a CD: its album may have the name of one in the library.</summary>
+    private void ShowPlayingOnTiles()
+    {
+        foreach (var page in new[] { ArtistsPage, AlbumsPage, GenresPage, AudiobooksPage })
+            page?.ShowNowPlaying(_nowPlaying is { } song && !CdTracks.IsCd(song.Id) && song.Kind == LibraryPageData.KindOf(page.Kind) ? song.AlbumKey : null, _isPlaying);
     }
 
     private async Task RefreshTilePage(LibraryPageViewModel page, int version)
@@ -136,6 +143,7 @@ public sealed partial class MainViewModel
         if (version != _refreshVersion) return;   // a newer refresh is on its way
         RaiseLibraryEmptyChanged();
         var searched = search.Trim().Length > 0;
+        ShowPlayingOnTiles();   // the playing song's own tags may have changed
         page.Show(data, searched);
         // Audiobooks says itself how books get there.
         if (page.Kind == LibraryPageKind.Audiobooks && !searched) EmptyList = null;

@@ -20,7 +20,10 @@ public sealed class LibraryPageViewModel : ObservableObject
 {
     private readonly Func<Track, TrackRowViewModel> _row;
     private readonly Action<IReadOnlyList<Track>, int, string> _play;
+    private readonly Action? _playPause;
     private readonly HashSet<long> _selected = [];
+    private string? _playingAlbum;
+    private bool _isPlaying;
     private IReadOnlyList<LibraryTile> _all = [];
     private LibraryTile? _open, _openAlbum, _cursorTile;
     private SongRow? _cursorSong;
@@ -31,12 +34,14 @@ public sealed class LibraryPageViewModel : ObservableObject
     private double _width = 1000;
 
     /// <param name="play">Plays a list from a place in it, under a name.</param>
-    public LibraryPageViewModel(LibraryPageKind kind, string title, Func<Track, TrackRowViewModel> row, Action<IReadOnlyList<Track>, int, string> play)
+    /// <param name="playPause">Pauses the current song, or carries on with it.</param>
+    public LibraryPageViewModel(LibraryPageKind kind, string title, Func<Track, TrackRowViewModel> row, Action<IReadOnlyList<Track>, int, string> play, Action? playPause = null)
     {
         Kind = kind;
         Title = title;
         _row = row;
         _play = play;
+        _playPause = playPause;
     }
 
     public LibraryPageKind Kind { get; }
@@ -93,6 +98,22 @@ public sealed class LibraryPageViewModel : ObservableObject
         Rebuild(_open ?? _cursorTile, RowSlideKind.None, null);
     }
 
+    // ---------- What is playing ----------
+
+    /// <param name="albumKey">The album of the song that is playing or paused; null = none that this page can show.</param>
+    public void ShowNowPlaying(string? albumKey, bool playing)
+    {
+        if (albumKey == _playingAlbum && playing == _isPlaying) return;
+        (_playingAlbum, _isPlaying) = (albumKey, playing);
+        MarkPlaying();
+    }
+
+    private void MarkPlaying()
+    {
+        foreach (var tile in Tiles) tile.ShowNowPlaying(_playingAlbum, _isPlaying);
+        if (_open is { Album: null } group) foreach (var tile in group.AlbumTiles) tile.ShowNowPlaying(_playingAlbum, _isPlaying);
+    }
+
     // ---------- Opening ----------
 
     public void Toggle(LibraryTile tile)
@@ -133,6 +154,7 @@ public sealed class LibraryPageViewModel : ObservableObject
     {
         var before = Rows;
         Rows = TileRows.Build(Tiles, _width, _open, _openAlbum, _row);
+        MarkPlaying();   // tiles made since: a refresh, or an artist's albums
         var listed = new HashSet<long>();
         _cursorSong = _cursorSong is { } was ? Rows.OfType<SongRow>().FirstOrDefault(r => r.Key == was.Key) : null;
         foreach (var song in Rows.OfType<SongRow>())
@@ -204,6 +226,13 @@ public sealed class LibraryPageViewModel : ObservableObject
     public void PlaySong(SongRow row) => _play(row.Album.Album!.Group.Tracks, row.Index, row.Album.Title);
 
     public void PlayTile(LibraryTile tile) => _play(tile.Songs(), 0, tile.Title);
+
+    /// <summary>The tile's button: pauses the song playing in it, carries on with it when paused, else plays the tile.</summary>
+    public void PlayOrPause(LibraryTile tile)
+    {
+        if (tile.HasNowPlaying && _playPause is not null) _playPause();
+        else PlayTile(tile);
+    }
 
     /// <summary>Play with nothing playing: the selected song, else what is open, else the page's first tile.</summary>
     public void PlayWhatIsHere()

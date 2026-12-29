@@ -27,6 +27,7 @@ public static class LibraryViewsTests
         Offsets(t);
         PageBehaviour(t);
         await PageInViewModel(t);
+        await PauseOnTiles(t);
         Artists(t);
         Genres(t);
         Speed(t);
@@ -477,6 +478,46 @@ public static class LibraryViewsTests
         vm.Refresh();
         await vm.WhenRefreshed;
         t.True("window: an empty library shows the welcome screen here too", vm.ShowWelcome && page.IsEmpty);
+    }
+
+    private static async Task PauseOnTiles(Check t)
+    {
+        using var rig = new Rig([
+            Song(0, "Amy", "Solo", 1, "One"), Song(0, "Amy", "Solo", 2, "Two"), Song(0, "Amy", "Duo", 1, "Four"), Song(0, "Zed", "Last", 1, "Three")]);
+        var vm = rig.Vm;
+        await vm.WhenRefreshed;
+        await rig.Show(SourceKind.Albums);
+        var page = vm.CurrentTilePage!;
+        LibraryTile Tile(string title) => page.Tiles.Concat(page.Open is { Album: null } open ? open.AlbumTiles : []).First(x => x.Title == title);
+        string Pausing() => string.Join(",", page.Tiles.Where(x => x.IsPlaying).Select(x => x.Title));
+
+        t.True("tile button: Play everywhere while nothing plays", Pausing() == "" && page.Tiles.All(x => x.PlayLabel == "Play" && !x.HasNowPlaying));
+        page.PlayOrPause(Tile("Solo"));
+        t.Equal("tile button: Pause on the album that plays, only there", ("One", "Solo", "Pause"), (vm.NowPlayingTrack?.Title, Pausing(), Tile("Solo").PlayLabel));
+        vm.Next();
+        t.Equal("tile button: … still on its next song", ("Two", "Solo"), (vm.NowPlayingTrack?.Title, Pausing()));
+        page.PlayOrPause(Tile("Solo"));
+        t.True("tile button: a click pauses, and it is Play again", !vm.IsPlaying && Pausing() == "" && Tile("Solo").PlayLabel == "Play" && vm.NowPlayingTrack?.Title == "Two");
+        page.PlayOrPause(Tile("Solo"));
+        t.True("tile button: … and the next one carries on with that song", vm.IsPlaying && Pausing() == "Solo" && vm.NowPlayingTrack?.Title == "Two");
+        vm.PlayPause();
+        t.Equal("tile button: follows the main Pause button", "", Pausing());
+        vm.PlayPause();
+        page.PlayOrPause(Tile("Last"));
+        t.Equal("tile button: another album plays from its start", ("Three", "Last"), (vm.NowPlayingTrack?.Title, Pausing()));
+        page.PlayOrPause(Tile("Solo"));
+        t.Equal("tile button: … and the first one from its start again", ("One", "Solo"), (vm.NowPlayingTrack?.Title, Pausing()));
+        vm.Refresh();
+        await vm.WhenRefreshed;
+        t.Equal("tile button: kept after a refresh", "Solo", Pausing());
+
+        await rig.Show(SourceKind.Artists);
+        page = vm.CurrentTilePage!;
+        t.Equal("tile button: Pause on the artist too", "Amy", Pausing());
+        page.Toggle(Tile("Amy"));
+        t.True("tile button: of the artist's albums only the one that plays", Tile("Solo").IsPlaying && !Tile("Duo").IsPlaying);
+        page.PlayOrPause(Tile("Duo"));
+        t.True("tile button: another album of the same artist plays", vm.NowPlayingTrack?.Title == "Four" && Tile("Duo").IsPlaying && !Tile("Solo").IsPlaying && Pausing() == "Amy");
     }
 
     private static void Artists(Check t)

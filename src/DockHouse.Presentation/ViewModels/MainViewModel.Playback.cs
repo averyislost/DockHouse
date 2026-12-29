@@ -70,6 +70,7 @@ public sealed partial class MainViewModel
             if (!Set(ref _isPlaying, value)) return;
             OnPropertyChanged(nameof(PlayPauseLabel));
             OnPropertyChanged(nameof(SongBarsMove));
+            ShowPlayingOnTiles();
         }
     }
 
@@ -504,6 +505,7 @@ public sealed partial class MainViewModel
             PositionSeconds = 0;
         }
         UpdateNowPlaying();
+        ShowPlayingOnTiles();
         RebuildUpNext();
     }
 

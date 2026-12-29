@@ -81,7 +81,7 @@ public partial class LibraryPage : UserControl
 
     private void OnPlayTile(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: LibraryTile tile }) _page?.PlayTile(tile);
+        if (sender is FrameworkElement { DataContext: LibraryTile tile }) _page?.PlayOrPause(tile);
     }
 
     private void OnPlayButtonShown(object sender, DependencyPropertyChangedEventArgs e)

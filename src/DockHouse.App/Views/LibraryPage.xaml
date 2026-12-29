@@ -26,8 +26,12 @@
                     <!-- Shown while the mouse is on the tile. Never has the keyboard: there, Play is in the tile's menu. -->
                     <Button x:Name="PlayButton" Style="{StaticResource AccentRoundButton}" Width="40" Height="40" Margin="8" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                             Focusable="False" Visibility="Collapsed" Click="OnPlayTile" IsVisibleChanged="OnPlayButtonShown"
-                            ToolTip="Play" AutomationProperties.Name="{Binding Title, StringFormat='Play {0}'}">
-                        <Path Data="{StaticResource IconPlay}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="14" Height="14" Stretch="Uniform" Margin="2,0,0,0" />
+                            ToolTip="{Binding PlayLabel}">
+                        <AutomationProperties.Name><MultiBinding StringFormat="{}{0} {1}"><Binding Path="PlayLabel" /><Binding Path="Title" /></MultiBinding></AutomationProperties.Name>
+                        <c:PlayPauseIcon IsPlaying="{Binding IsPlaying}">
+                            <Path Data="{StaticResource IconPlay}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="14" Height="14" Stretch="Uniform" Margin="2,0,0,0" />
+                            <Path Data="{StaticResource IconPause}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="13" Height="13" Stretch="Uniform" />
+                        </c:PlayPauseIcon>
                     </Button>
                 </Grid>
                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,8,0,0" ToolTip="{Binding Title}" />

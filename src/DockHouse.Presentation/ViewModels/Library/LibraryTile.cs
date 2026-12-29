@@ -10,14 +10,14 @@ public enum LibraryPageKind { Artists, Albums, Genres, Audiobooks }
 
 public enum TileKind { Artist, Album, Genre }
 
-/// <summary>One tile. Made off the UI thread; only <see cref="IsOpen"/>, <see cref="IsCursor"/> and the photo change later.</summary>
+/// <summary>One tile. Made off the UI thread; only <see cref="IsOpen"/>, <see cref="IsCursor"/>, the photo and what plays change later.</summary>
 public sealed class LibraryTile : ObservableObject
 {
     /// <summary>How many albums are tried for a picture. Albums whose songs have a cover inside go first, so more than
     /// this is only needed when the first dozen have none.</summary>
     public const int MaxCovers = 12;
 
-    private bool _isOpen, _isCursor;
+    private bool _isOpen, _isCursor, _isPlaying;
     private IReadOnlyList<LibraryTile>? _albumTiles;
 
     public required TileKind Kind { get; init; }
@@ -40,6 +40,18 @@ public sealed class LibraryTile : ObservableObject
     public IReadOnlyList<string> Covers => _covers ??= Groups.OrderBy(g => g.FirstTrack.HasEmbeddedArtwork ? 0 : 1)
         .Take(MaxCovers).Select(g => g.FirstTrack.Path).ToList();
     private IReadOnlyList<string>? _covers;
+
+    /// <summary>The song playing, or paused, is in here: the tile's button pauses it and carries on with it.</summary>
+    public bool HasNowPlaying { get; private set; }
+    /// <summary>… and it is sounding: the button is Pause.</summary>
+    public bool IsPlaying { get => _isPlaying; private set { if (Set(ref _isPlaying, value)) OnPropertyChanged(nameof(PlayLabel)); } }
+    public string PlayLabel => _isPlaying ? "Pause" : "Play";
+
+    internal void ShowNowPlaying(string? albumKey, bool playing)
+    {
+        HasNowPlaying = albumKey is not null && Groups.Any(g => g.Key == albumKey);
+        IsPlaying = HasNowPlaying && playing;
+    }
 
     /// <summary>The albums inside an artist or genre, made when first needed.</summary>
     public IReadOnlyList<LibraryTile> AlbumTiles => _albumTiles ??= Groups.Select(OfAlbum).ToList();
