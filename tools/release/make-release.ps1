@@ -1,7 +1,8 @@
 # Makes everything a DockHouse release needs, in dist\<version>. Uploads nothing. Started by make-release.cmd.
 # -Test makes the "DockHouse Installer Test" installer instead, in dist\test, and skips the git checks.
 # -TestVersion 0.7.1 (with -Test) gives it another version, to try updating.
-param([switch]$Test, [string]$TestVersion)
+# -Replace makes a version again that is already on GitHub (only to replace a release almost nobody has downloaded yet).
+param([switch]$Test, [string]$TestVersion, [switch]$Replace)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 Set-Location $root
@@ -28,7 +29,7 @@ if (-not $Test) {
     if (& git status --porcelain) { Stop-Release 'there are changes that are not committed yet. Commit them first, so the source matches the program.' }
     $tags = & git ls-remote --tags origin "v$version"
     Test-Step 'Asking GitHub for the released versions'
-    if ($tags -or (& git tag -l "v$version")) { Stop-Release "version $version has been released already. Raise <Version> in Directory.Build.props." }
+    if (-not $Replace -and ($tags -or (& git tag -l "v$version"))) { Stop-Release "version $version has been released already. Raise <Version> in Directory.Build.props." }
 }
 
 # --- 2. The app ---
