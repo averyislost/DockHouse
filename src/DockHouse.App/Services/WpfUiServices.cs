@@ -151,6 +151,9 @@ public sealed class WpfUiServices : IUiServices
         return window.ShowDialog() == true;
     }
 
+    public void ShowLookUpAll(LookUpAllViewModel viewModel) =>
+        new LookUpAllWindow { DataContext = viewModel, Owner = DialogOwner() }.ShowDialog();
+
     public void ShowAddPodcast(Presentation.ViewModels.Podcasts.AddPodcastViewModel viewModel) =>
         new AddPodcastWindow { DataContext = viewModel, Owner = DialogOwner() }.ShowDialog();
 

@@ -83,17 +83,32 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Border Width="64" Height="64" CornerRadius="4" ClipToBounds="True" Background="{DynamicResource BorderBrush}">
                 <Grid>
                     <TextBlock Text="♪" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextSubtle}" />
                     <c:CoverInitials Title="{Binding CoverTitle}" Radius="4" Visibility="{Binding IsMissing, ElementName=InfoCover, Converter={StaticResource BoolToVis}}" />
-                    <c:ArtworkImage x:Name="InfoCover" TrackPath="{Binding ArtworkPath}" DecodeSize="128" />
+                    <c:ArtworkImage x:Name="InfoCover" TrackPath="{Binding ArtworkPath}" Picture="{Binding Cover}" DecodeSize="128" />
                 </Grid>
             </Border>
             <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
                 <TextBlock Text="{Binding Header}" FontSize="18" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
                 <TextBlock Text="{Binding SubHeader}" Margin="0,3,0,0" FontSize="12" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" />
+            </StackPanel>
+            <!-- The new cover shows on the left at once; it is saved with the rest. -->
+            <StackPanel Grid.Column="2" Margin="18,0,0,0" VerticalAlignment="Center" Visibility="{Binding ShowsCoverButtons, Converter={StaticResource BoolToVis}}">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Border Margin="0,0,10,0" CornerRadius="3" Padding="5,1" VerticalAlignment="Center" Background="{DynamicResource EditedBadgeBackground}"
+                            Visibility="{Binding CoverIsEdited, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="NEW COVER" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource EditedBadgeText}" />
+                    </Border>
+                    <Button Content="Look Up Cover…" Style="{StaticResource RaisedButton}" Command="{Binding LookUpCoverCommand}" Margin="0,0,8,0"
+                            Visibility="{Binding ShowsLookUpCover, Converter={StaticResource BoolToVis}}" />
+                    <Button Content="Choose from File…" Style="{StaticResource RaisedButton}" Command="{Binding ChooseCoverCommand}" />
+                </StackPanel>
+                <TextBlock Text="{Binding CoverOffReason}" Margin="0,6,0,0" FontSize="12" HorizontalAlignment="Right" Foreground="{DynamicResource TextMuted}"
+                           Visibility="{Binding CoverOffReason, Converter={StaticResource NotEmptyToVis}}" />
             </StackPanel>
         </Grid>
 
@@ -284,7 +299,7 @@
                 <TextBlock VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"
                            Text="Changes are saved into the music files too. Undo with Ctrl+Z." />
                 <Button Grid.Column="1" Content="Cancel" Style="{StaticResource RaisedButton}" IsCancel="True" Margin="12,0,10,0" MinWidth="90" Height="36" />
-                <Button Grid.Column="2" Content="{Binding SaveLabel}" Style="{StaticResource AccentButton}" IsDefault="True" MinWidth="90" Height="36" Click="OnSave" />
+                <Button Grid.Column="2" Content="{Binding SaveLabel}" Style="{StaticResource AccentButton}" IsDefault="True" IsEnabled="{Binding CanSave}" MinWidth="90" Height="36" Click="OnSave" />
             </Grid>
         </Border>
     </Grid>

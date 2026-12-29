@@ -35,6 +35,9 @@ public sealed class CdImportServices : IDisposable
     /// Null in the tests and the practice mode, which have their own.</summary>
     public IArtistPhotoSearch? ArtistPhotos { get; private init; }
 
+    /// <summary>Look Up All, likewise.</summary>
+    public IAlbumLookup? Albums { get; private init; }
+
     private IReadOnlyList<IDisposable> _owned = [];
 
     /// <summary>The app's own: the real look-ups, all through one connection handler.</summary>
@@ -67,6 +70,7 @@ public sealed class CdImportServices : IDisposable
             OnError = onError,
             Playback = playback ?? new(),
             ArtistPhotos = new ArtistPhotoFinder(releases, wikimedia),
+            Albums = new AlbumLookup(releases, covers),
             _owned = [releases, covers, ctdb, wikimedia, handler],
         };
     }

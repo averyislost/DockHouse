@@ -3,6 +3,7 @@ using DockHouse.Core.Formats;
 using DockHouse.Core.Models;
 using DockHouse.Core.Tags;
 using DockHouse.Core.Util;
+using DockHouse.Presentation.Cd;
 using DockHouse.Presentation.Mvvm;
 using DockHouse.Presentation.Services;
 
@@ -61,6 +62,9 @@ public sealed class TagFieldViewModel : ObservableObject
     }
 }
 
+/// <summary>How Get Info finds a new cover. Both give null when nothing was chosen. LookUp null = there is no online look-up.</summary>
+public sealed record GetInfoCovers(Func<CoverQuestion, byte[]?>? LookUp, Func<Task<byte[]?>> Choose);
+
 public sealed class GetInfoViewModel : ObservableObject
 {
     private readonly int? _originalStars;
@@ -75,7 +79,8 @@ public sealed class GetInfoViewModel : ObservableObject
 
     /// <param name="tracks">The songs to edit.</param>
     /// <param name="eqPresets">The names of the equalizer presets a song can be given.</param>
-    public GetInfoViewModel(IReadOnlyList<Track> tracks, IReadOnlyList<string>? eqPresets = null)
+    /// <param name="covers">Null = the cover can't be changed here.</param>
+    public GetInfoViewModel(IReadOnlyList<Track> tracks, IReadOnlyList<string>? eqPresets = null, GetInfoCovers? covers = null)
     {
         if (tracks.Count == 0) throw new ArgumentException("Select at least one song.", nameof(tracks));
         Tracks = tracks;
@@ -147,6 +152,12 @@ public sealed class GetInfoViewModel : ObservableObject
         ArtworkPath = first.Path;
         CoverTitle = string.IsNullOrWhiteSpace(first.AlbumOrBook) ? first.DisplayTitle : first.AlbumOrBook;
 
+        ShowsCoverButtons = covers is not null;
+        ShowsLookUpCover = covers?.LookUp is not null;
+        CoverOffReason = ShowsCoverButtons && !AreOneAlbum(tracks) ? "To change the cover, open Get Info on one album." : "";
+        LookUpCoverCommand = new RelayCommand(() => { if (covers!.LookUp!(CoverQuestion) is { Length: > 0 } picture) Cover = picture; }, () => ShowsLookUpCover && CanChangeCover);
+        ChooseCoverCommand = new RelayCommand(() => CoverWork = ChooseCoverAsync(covers!.Choose), () => CanChangeCover);
+
         SetStarsCommand = new RelayCommand(p =>
         {
             if (p is null) return;
@@ -164,6 +175,73 @@ public sealed class GetInfoViewModel : ObservableObject
     public string ArtworkPath { get; }
     /// <summary>Whose initials stand in for a missing cover.</summary>
     public string CoverTitle { get; }
+
+    // ---------- Cover ----------
+
+    public bool ShowsCoverButtons { get; }
+    public bool ShowsLookUpCover { get; }
+    public RelayCommand LookUpCoverCommand { get; }
+    public RelayCommand ChooseCoverCommand { get; }
+
+    /// <summary>Why the cover buttons are off: the songs are from several albums, which would all get the same cover. "" = they aren't.</summary>
+    public string CoverOffReason { get; }
+
+    private byte[]? _cover;
+    /// <summary>The new cover, shown at once but saved only with the rest; null = it stays as it is.</summary>
+    public byte[]? Cover
+    {
+        get => _cover;
+        private set { if (Set(ref _cover, value)) OnPropertyChanged(nameof(CoverIsEdited)); }
+    }
+
+    public bool CoverIsEdited => _cover is not null;
+
+    private bool _isReadingCover;
+    /// <summary>Off while a chosen picture is being read, so that Save never leaves it out.</summary>
+    public bool CanSave => !_isReadingCover;
+
+    private bool CanChangeCover => ShowsCoverButtons && CoverOffReason.Length == 0 && !_isReadingCover;
+
+    /// <summary>For the tests: the last picture being read.</summary>
+    internal Task CoverWork { get; private set; } = Task.CompletedTask;
+
+    private async Task ChooseCoverAsync(Func<Task<byte[]?>> choose)
+    {
+        SetReading(true);
+        try { if (await choose() is { Length: > 0 } picture) Cover = picture; }
+        finally { SetReading(false); }
+    }
+
+    private void SetReading(bool reading)
+    {
+        _isReadingCover = reading;
+        OnPropertyChanged(nameof(CanSave));
+        LookUpCoverCommand.RaiseCanExecuteChanged();
+        ChooseCoverCommand.RaiseCanExecuteChanged();
+    }
+
+    /// <summary>What to look for: the names in the boxes, as they may just have been put right.</summary>
+    private CoverQuestion CoverQuestion
+    {
+        get
+        {
+            var artist = AlbumArtist.IsEdited && !string.IsNullOrWhiteSpace(AlbumArtist.Value) ? AlbumArtist.Value
+                : Artist.IsEdited && Tracks.All(t => string.IsNullOrWhiteSpace(t.AlbumArtist)) ? Artist.Value
+                : Tracks[0].EffectiveAlbumArtist;
+            return new CoverQuestion(artist.Trim(), (Album.IsEdited ? Album.Value : Tracks[0].AlbumOrBook).Trim());
+        }
+    }
+
+    /// <summary>One song, one album, or songs of one folder with the same album name (guests can make those several albums).</summary>
+    private static bool AreOneAlbum(IReadOnlyList<Track> tracks)
+    {
+        if (tracks.Count == 1) return true;
+        var first = tracks[0];
+        if (string.IsNullOrWhiteSpace(first.Album)) return false;
+        return tracks.All(t => t.AlbumKey == first.AlbumKey)
+            || tracks.All(t => t.Album.Trim().Equals(first.Album.Trim(), StringComparison.OrdinalIgnoreCase)
+                && string.Equals(Path.GetDirectoryName(t.Path), Path.GetDirectoryName(first.Path), StringComparison.OrdinalIgnoreCase));
+    }
 
     public TagFieldViewModel Title { get; }
     public TagFieldViewModel Artist { get; }

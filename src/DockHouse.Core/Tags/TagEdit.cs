@@ -141,13 +141,64 @@ public sealed class TagEditor
         try
         {
             return ApplyCore(trackIds, edit.ApplyTo, edit.ChangesTags,
-                !edit.WritesFiles ? (edit.Kind is null ? "Equalizer Preset" : "Media Kind") : !edit.ChangesTags ? "Rating" : trackIds.Count == 1 ? "Edit Song Info" : $"Edit Info for {trackIds.Count} Songs",
+                !edit.WritesFiles ? (edit.Kind is null ? "Equalizer Preset" : "Media Kind") : !edit.ChangesTags ? "Rating" : InfoDescription(trackIds.Count),
                 ct, recordUndo, writesFiles: edit.WritesFiles, changesPreset: edit.EqPreset is not null, changesKind: edit.Kind is not null);
         }
         finally
         {
             _gate.Release();
         }
+    }
+
+    private static string InfoDescription(int songs) => songs == 1 ? "Edit Song Info" : $"Edit Info for {songs} Songs";
+
+    /// <summary>An edit and a new front cover for the same songs (Get Info), as one undo step.</summary>
+    public Task<TagEditResult> ApplyWithCoverAsync(IReadOnlyList<long> trackIds, TagEdit edit, byte[] cover)
+    {
+        if (edit.IsEmpty) return SetCoverAsync(trackIds, cover);
+        return Task.Run(() =>
+        {
+            _gate.Wait();
+            try
+            {
+                var songs = trackIds.Distinct().Select(_library.Get).OfType<Track>().Select(t => t.Clone()).ToList();
+                if (songs.Count == 0) return new TagEditResult();
+                var info = ApplyCore(songs.Select(t => t.Id).ToList(), edit.ApplyTo, edit.ChangesTags, "", CancellationToken.None, recordUndo: false, writesFiles: edit.WritesFiles);
+                var step = new UndoStep(songs, edit.ChangesTags, InfoDescription(songs.Count), new Dictionary<long, IReadOnlyList<SongPicture>>(),
+                    WritesFiles: edit.WritesFiles, ChangedPreset: edit.EqPreset is not null, ChangedKind: edit.Kind is not null);
+                var pictures = WritePictures(songs, t => new PendingPictures(old => TagWriter.WithFrontCover(old, cover), _ => true, step));
+                PushUndo(step);
+                return Both(songs.Count, info, pictures);
+            }
+            finally { _gate.Release(); }
+        });
+    }
+
+    /// <summary>An edit of its own for each song and a front cover for some (Look Up All), as one undo step.</summary>
+    /// <param name="wrote">Called after each file.</param>
+    public Task<TagEditResult> ApplyAlbumsAsync(IReadOnlyDictionary<long, TagEdit> edits, IReadOnlyDictionary<long, byte[]> covers, string description, Action? wrote = null) => Task.Run(() =>
+    {
+        _gate.Wait();
+        try
+        {
+            var changes = edits.Where(e => !e.Value.IsEmpty && _library.Get(e.Key) is not null).ToDictionary(e => e.Key, e => e.Value);
+            var songs = changes.Keys.Union(covers.Keys).Select(_library.Get).OfType<Track>().Select(t => t.Clone()).ToList();
+            if (songs.Count == 0) return new TagEditResult();
+            var info = changes.Count == 0 ? new TagEditResult()
+                : ApplyCore([.. changes.Keys], t => changes[t.Id].ApplyTo(t), changesTags: true, "", CancellationToken.None, recordUndo: false, wrote: wrote);
+            var step = new UndoStep(songs, ChangedTags: true, description, new Dictionary<long, IReadOnlyList<SongPicture>>(), CoverOnly: changes.Count == 0) { Tagged = [.. changes.Keys] };
+            var pictures = WritePictures(songs.Where(t => covers.ContainsKey(t.Id)).ToList(), t => new PendingPictures(old => TagWriter.WithFrontCover(old, covers[t.Id]), _ => true, step), wrote);
+            PushUndo(step);
+            return Both(songs.Count, info, pictures);
+        }
+        finally { _gate.Release(); }
+    });
+
+    /// <summary>The outcome of two changes to the same songs: a file that failed twice is named once.</summary>
+    private static TagEditResult Both(int songs, TagEditResult info, TagEditResult pictures)
+    {
+        var failures = info.Failures.Concat(pictures.Failures).DistinctBy(f => f.path, StringComparer.OrdinalIgnoreCase).ToList();
+        return new TagEditResult { Succeeded = songs - failures.Count, Waiting = pictures.Waiting, Failures = failures };
     }
 
     /// <summary>An edit of its own for each song (a rename), as one undo step called <paramref name="description"/>.</summary>
@@ -161,7 +212,7 @@ public sealed class TagEditor
     });
 
     private TagEditResult ApplyCore(IReadOnlyList<long> trackIds, Action<Track> apply, bool changesTags, string description, CancellationToken ct,
-        bool recordUndo = true, bool writesFiles = true, bool changesPreset = false, bool changesKind = false)
+        bool recordUndo = true, bool writesFiles = true, bool changesPreset = false, bool changesKind = false, Action? wrote = null)
     {
         RetryPendingCore();
         var before = trackIds.Select(_library.Get).OfType<Track>().Select(t => t.Clone()).ToList();
@@ -169,7 +220,7 @@ public sealed class TagEditor
 
         // A preset alone is library only: no file is touched.
         var result = writesFiles
-            ? WriteFiles(trackIds, changesTags ? _writeFile : _writeRating, ct, ratingOnly: !changesTags)
+            ? WriteFiles(trackIds, changesTags ? _writeFile : _writeRating, ct, ratingOnly: !changesTags, wrote)
             : new TagEditResult { Succeeded = trackIds.Count(id => _library.Get(id) is not null) };
 
         if (recordUndo) PushUndo(new UndoStep(before, changesTags, description, WritesFiles: writesFiles, ChangedPreset: changesPreset, ChangedKind: changesKind));
@@ -202,7 +253,7 @@ public sealed class TagEditor
             RetryPendingCore();
             var songs = trackIds.Distinct().Select(_library.Get).OfType<Track>().Select(t => t.Clone()).ToList();
             if (songs.Count == 0) return new TagEditResult();
-            var step = new UndoStep(songs, ChangedTags: false, "Album Art", new Dictionary<long, IReadOnlyList<SongPicture>>());
+            var step = new UndoStep(songs, ChangedTags: false, "Album Art", new Dictionary<long, IReadOnlyList<SongPicture>>(), CoverOnly: true);
             var result = WritePictures(songs, t => new PendingPictures(old => TagWriter.WithFrontCover(old, cover), _ => true, step));
             PushUndo(step);
             return result;
@@ -214,7 +265,7 @@ public sealed class TagEditor
     /// pictures before), and the undo step that keeps the old ones (null = this is the undo).</summary>
     private sealed record PendingPictures(Func<IReadOnlyList<SongPicture>, IReadOnlyList<SongPicture>> Change, Func<IReadOnlyList<SongPicture>, bool> HasPicture, UndoStep? Step);
 
-    private TagEditResult WritePictures(IReadOnlyCollection<Track> songs, Func<Track, PendingPictures> changeFor)
+    private TagEditResult WritePictures(IReadOnlyCollection<Track> songs, Func<Track, PendingPictures> changeFor, Action? wrote = null)
     {
         var failures = new List<(string, string)>();
         var (ok, waiting) = (0, 0);
@@ -236,6 +287,7 @@ public sealed class TagEditor
             {
                 failures.Add((song.Path, ex.Message));
             }
+            wrote?.Invoke();
         }
         _library.Update(songs.Select(s => s.Id).ToList(), static _ => { });   // one "these songs changed" for the whole album, when all is ready
         return new TagEditResult { Succeeded = ok, Waiting = waiting, Failures = failures };
@@ -293,14 +345,14 @@ public sealed class TagEditor
             step = _undo.Pop();
         }
 
-        if (step.Pictures is not null)
+        var pictures = step.Pictures is null ? null : UndoPictures(step);
+        if (pictures is not null && step.CoverOnly)
         {
-            var restored = UndoPictures(step);
             UndoStateChanged?.Invoke(this, EventArgs.Empty);
-            return restored;
+            return pictures;
         }
 
-        var byId = step.Before.ToDictionary(t => t.Id);
+        var byId = step.Before.Where(t => step.Tagged?.Contains(t.Id) != false).ToDictionary(t => t.Id);
         _library.Update(byId.Keys, t =>
         {
             var old = byId[t.Id];
@@ -315,7 +367,7 @@ public sealed class TagEditor
             ? WriteFiles(byId.Keys.ToList(), step.ChangedTags ? _writeFile : _writeRating, CancellationToken.None, ratingOnly: !step.ChangedTags)
             : new TagEditResult { Succeeded = byId.Count };
         UndoStateChanged?.Invoke(this, EventArgs.Empty);
-        return result;
+        return pictures is null ? result : Both(step.Before.Count, result, pictures);
     }
 
     // Ratings that couldn't be written because the file was in use (the playing song, usually): path → rating
@@ -419,7 +471,7 @@ public sealed class TagEditor
     /// <summary>A sharing or lock violation (another program, or the player, has the file open).</summary>
     private static bool IsFileInUse(Exception ex) => ex is IOException io && (io.HResult & 0xFFFF) is 32 or 33;
 
-    private TagEditResult WriteFiles(IReadOnlyCollection<long> ids, Action<Track> write, CancellationToken ct, bool ratingOnly = false)
+    private TagEditResult WriteFiles(IReadOnlyCollection<long> ids, Action<Track> write, CancellationToken ct, bool ratingOnly = false, Action? wrote = null)
     {
         var failures = new List<(string, string)>();
         var ok = 0;
@@ -444,6 +496,7 @@ public sealed class TagEditor
             {
                 failures.Add((t.Path, ex.Message));
             }
+            wrote?.Invoke();
         }
         return new TagEditResult { Succeeded = ok, Failures = failures };
     }
@@ -460,6 +513,11 @@ public sealed class TagEditor
     /// <param name="Pictures">A change of covers: the pictures each changed file had.</param>
     /// <param name="WritesFiles">False for a library-only step (an equalizer preset alone): its undo writes no files.</param>
     /// <param name="ChangedPreset">The step set songs' equalizer preset, so its undo puts the old ones back.</param>
+    /// <param name="CoverOnly">Only the cover changed, so its undo leaves everything else alone.</param>
     private sealed record UndoStep(List<Track> Before, bool ChangedTags, string Description, Dictionary<long, IReadOnlyList<SongPicture>>? Pictures = null,
-        bool WritesFiles = true, bool ChangedPreset = false, bool ChangedKind = false);
+        bool WritesFiles = true, bool ChangedPreset = false, bool ChangedKind = false, bool CoverOnly = false)
+    {
+        /// <summary>The songs whose details changed, when others only got a cover; null = all.</summary>
+        public HashSet<long>? Tagged { get; init; }
+    }
 }

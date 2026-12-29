@@ -80,6 +80,9 @@ public interface IUiServices
     /// <summary>Shows the "Look Up Cover" window (modal). True if the person clicked "Use This Cover".</summary>
     bool ShowCoverLookup(CoverLookupViewModel viewModel);
 
+    /// <summary>Shows the Look Up All window (modal) until the person closes it.</summary>
+    void ShowLookUpAll(LookUpAllViewModel viewModel);
+
     /// <summary>Shows the "Add Podcast" window (modal).</summary>
     void ShowAddPodcast(ViewModels.Podcasts.AddPodcastViewModel viewModel);
 

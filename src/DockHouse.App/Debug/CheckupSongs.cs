@@ -38,6 +38,8 @@ public static class CheckupSongs
         Add("Mossbank", "Field Notes", 2, "Clover", AudioFormat.Mp3, 320).Genre = "";
         var (one, two, three) = (Add("Red Kettle", "Steam", 1, "Whistle"), Add("Red Kettle", "Best of Red Kettle", 1, "Whistle", AudioFormat.Mp3, 256), Add("Red Kettle", "Steam (Old Copy)", 1, "Whistle", AudioFormat.Mp3, 128));
         (two.DurationMs, three.DurationMs) = (one.DurationMs + 400, one.DurationMs + 900);
+        foreach (var n in Enumerable.Range(1, 3)) (Add("Slow Harbor", "Not Online", n, $"Unheard {n}").Year) = 0;
+        Add("Slow Harbor", "", 0, "A Song Without an Album").Album = "";
         Add("Winter Coats", "First Snow", 1, "Mittens", file: false);
         Add("Winter Coats", "First Snow", 2, "Scarf", file: false);
         foreach (var n in Enumerable.Range(1, 8)) Add("Far Away", "On Another Drive", n, $"Distant Song {n}", file: false, root: @"Q:\Music");

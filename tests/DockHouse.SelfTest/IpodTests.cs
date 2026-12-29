@@ -165,6 +165,7 @@ public static class IpodTests
         ListPolishTests.Run(t);       // UI polish group B: Now Playing clicks, click-to-rate, type to jump
         LibraryViewsTests.Run(t);         // Artists, Albums, Genres, Recently Added
         GroupMenuTests.Run(t);            // right-click menus of artists, albums and genres
+        LookUpAllTests.Run(t);           // Library Checkup > Look Up All
         LibraryCheckupTests.Run(t);       // File > Library Checkup
         PortholeTests.Run(t);             // the porthole visualizer
         AudiobookTests.Run(t);            // audiobooks: kinds, carrying on where they were left, Shuffle

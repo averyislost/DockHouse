@@ -312,6 +312,9 @@ internal sealed class FakeUi : IUiServices
     /// <summary>Runs when the Look Up Cover window would show; its answer is "Use This Cover" (true) or Cancel.</summary>
     public Func<CoverLookupViewModel, bool>? OnCoverLookup { get; set; }
     public bool ShowCoverLookup(CoverLookupViewModel viewModel) => OnCoverLookup?.Invoke(viewModel) ?? false;
+    /// <summary>Runs when the Look Up All window would show (it closes again after it).</summary>
+    public Action<LookUpAllViewModel>? OnLookUpAll { get; set; }
+    public void ShowLookUpAll(LookUpAllViewModel viewModel) => OnLookUpAll?.Invoke(viewModel);
     /// <summary>Runs when the Add Podcast window would show.</summary>
     public Action<DockHouse.Presentation.ViewModels.Podcasts.AddPodcastViewModel>? OnAddPodcast { get; set; }
     public void ShowAddPodcast(DockHouse.Presentation.ViewModels.Podcasts.AddPodcastViewModel viewModel) => OnAddPodcast?.Invoke(viewModel);

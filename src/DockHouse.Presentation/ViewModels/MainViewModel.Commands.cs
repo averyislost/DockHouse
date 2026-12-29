@@ -272,11 +272,13 @@ public sealed partial class MainViewModel
     private async Task GetInfoAsync(IReadOnlyList<Track> tracks)
     {
         if (tracks.Count == 0) return;
-        var vm = new GetInfoViewModel(tracks, Equalizer.PresetNames);
+        var vm = new GetInfoViewModel(tracks, Equalizer.PresetNames, new GetInfoCovers(_coverSearch is null ? null : LookUpCover, ChooseCoverAsync));
         if (!_ui.ShowGetInfo(vm)) return;
         var edit = vm.BuildEdit();
-        if (edit.IsEmpty) return;
-        await SaveEditAsync(tracks.Select(t => t.Id).ToList(), edit);
+        var ids = tracks.Select(t => t.Id).ToList();
+        if (vm.Cover is { } cover)
+            TellWaitingCovers(await SaveAsync($"Saving changes to {TimeFormat.Count(ids.Count, "song", "songs")}…", () => _editor.ApplyWithCoverAsync(ids, edit, cover)));
+        else if (!edit.IsEmpty) await SaveEditAsync(ids, edit);
     }
 
     private Task SaveEditAsync(IReadOnlyList<long> ids, TagEdit edit) =>

@@ -200,10 +200,16 @@ public sealed partial class MainViewModel
 
     private async Task LookUpAlbumArtAsync(List<Track> songs)
     {
-        if (_coverSearch is not { } search) return;
-        using var lookup = new CoverLookupViewModel(search, _ui, new CoverQuestion(songs[0].EffectiveAlbumArtist.Trim(), songs[0].Album.Trim()), _onCoverError);
+        if (LookUpCover(new CoverQuestion(songs[0].EffectiveAlbumArtist.Trim(), songs[0].Album.Trim())) is { } picture) await SetCoverAsync(songs, picture);
+    }
+
+    /// <summary>The cover chosen in the look-up window; null = none.</summary>
+    private byte[]? LookUpCover(CoverQuestion question)
+    {
+        if (_coverSearch is not { } search) return null;
+        using var lookup = new CoverLookupViewModel(search, _ui, question, _onCoverError);
         _ = lookup.SearchAsync();
-        if (_ui.ShowCoverLookup(lookup) && lookup.Selected is { } chosen) await SetCoverAsync(songs, chosen.Picture);
+        return _ui.ShowCoverLookup(lookup) ? lookup.Selected?.Picture : null;
     }
 
     private async Task ChooseAlbumArtAsync(object target)
@@ -213,15 +219,26 @@ public sealed partial class MainViewModel
 
     private async Task ChooseAlbumArtAsync(List<Track> songs)
     {
-        if (_ui.PickPicture("Choose a cover") is not { } path) return;
-        if (await Task.Run(() => _ui.ReadPicture(path, CoverSide)) is { Length: > 0 } picture) await SetCoverAsync(songs, picture);
-        else _ui.ShowError("Couldn't use that picture", $"Windows can't open “{Path.GetFileName(path)}” as a picture.");
+        if (await ChooseCoverAsync() is { } picture) await SetCoverAsync(songs, picture);
+    }
+
+    /// <summary>A cover from a picture file; null = none, or not a picture (it says so).</summary>
+    private async Task<byte[]?> ChooseCoverAsync()
+    {
+        if (_ui.PickPicture("Choose a cover") is not { } path) return null;
+        if (await Task.Run(() => _ui.ReadPicture(path, CoverSide)) is { Length: > 0 } picture) return picture;
+        _ui.ShowError("Couldn't use that picture", $"Windows can't open “{Path.GetFileName(path)}” as a picture.");
+        return null;
     }
 
     private async Task SetCoverAsync(List<Track> songs, byte[] picture)
     {
-        var result = await SaveAsync($"Saving the cover in {TimeFormat.Count(songs.Count, "song", "songs")}…",
-            () => _editor.SetCoverAsync(songs.Select(t => t.Id).ToList(), picture));
+        TellWaitingCovers(await SaveAsync($"Saving the cover in {TimeFormat.Count(songs.Count, "song", "songs")}…",
+            () => _editor.SetCoverAsync(songs.Select(t => t.Id).ToList(), picture)));
+    }
+
+    private void TellWaitingCovers(TagEditResult? result)
+    {
         if (result is not { Waiting: > 0 }) return;
         Activity = result.Waiting == 1 ? "A song that is in use gets its cover when another song starts."
             : $"{result.Waiting} songs that are in use get their cover when another song starts.";

@@ -3,6 +3,7 @@ using DockHouse.Core.Library;
 using DockHouse.Core.Models;
 using DockHouse.Core.Tags;
 using DockHouse.Presentation.ArtistPhotos;
+using DockHouse.Presentation.Cd;
 using DockHouse.Presentation.Services;
 using DockHouse.Presentation.ViewModels;
 using DockHouse.Presentation.ViewModels.Library;
@@ -25,6 +26,8 @@ public static class GroupMenuTests
         await Renaming(t);
         await Covers(t);
         WaitingFiles(t);
+        await InfoCovers(t);
+        InfoCoverInRealFile(t);
     }
 
     private static void Names(Check t)
@@ -289,6 +292,117 @@ public static class GroupMenuTests
         var errors = rig.Ui.Errors.Count;
         await Pick(vm, Album(), "Choose Cover from File…");
         t.True("from a file that isn't a picture: says so, nothing changes", rig.Ui.Errors.Count == errors + 1 && All() == "3:9,4:8 ");
+    }
+
+    /// <summary>Covers in Get Info, opened with Edit… on an album or artist.</summary>
+    private static async Task InfoCovers(Check t)
+    {
+        var files = new Files();
+        using var rig = new Rig(Music(), files.Editor);
+        var (vm, library) = (rig.Vm, rig.Library);
+        var search = new CdPageTests.FakeCoverSearch();
+        vm.AttachCoverSearch(search, (_, _) => { });
+        var songs = library.Snapshot().Where(s => s.AlbumArtist == "Amy" && s.Album == "First").OrderBy(s => s.Title).ToList();
+        files.Pictures[songs[0].Path] = [new([9], 3, "image/jpeg", ""), new([8], 4, "image/jpeg", "back")];
+        string All() => string.Join(" ", songs.Select(files.Of));
+        string Genres() => string.Join(",", songs.Select(s => library.Get(s.Id)!.Genre));
+        await rig.Show(SourceKind.Albums);
+        LibraryTile Album() => vm.AlbumsPage.Tiles.Single(a => a.Title == "First" && a.Subtitle == "Amy");
+        rig.Ui.OnCoverLookup = lookup => { SpinWait.SpinUntil(() => search.Asked.Count > 0, 5000); lookup.Selected = search.Found[1]; return true; };
+
+        var save = false;
+        var shown = "";
+        rig.Ui.OnGetInfo = info =>
+        {
+            info.LookUpCoverCommand.Execute(null);
+            shown = $"{info.Cover?[0]} {info.CoverIsEdited} {All()}";
+            return save;
+        };
+        await Pick(vm, Album(), "Edit…");
+        t.Equal("get info: the cover found is shown, not saved yet", "2 True 3:9,4:8 ", shown);
+        t.True("get info: looked up by artist and album", search.Asked.Single() is { Artist: "Amy", Album: "First" });
+        t.True("get info: Cancel changes nothing", All() == "3:9,4:8 " && !vm.CanUndo);
+
+        save = true;
+        await Pick(vm, Album(), "Edit…");
+        t.True("get info: a cover alone is saved in the whole album", All() == "3:2,4:8 3:2" && vm.UndoLabel == "Undo Album Art" && files.Tagged.Count == 0, All());
+
+        async Task Undo(Func<bool> done)
+        {
+            vm.UndoCommand.Execute(null);
+            await Until(done);
+        }
+        await Undo(() => All() == "3:9,4:8 ");
+
+        (rig.Ui.PictureAnswer, rig.Ui.PictureBytes) = (@"C:\x\front.png", [7]);
+        rig.Ui.OnGetInfo = info =>
+        {
+            info.ChooseCoverCommand.Execute(null);
+            SpinWait.SpinUntil(() => info.CoverWork.IsCompleted, 5000);
+            info.Genre.Value = "Pop";
+            return true;
+        };
+        var old = Genres();
+        await Pick(vm, Album(), "Edit…");
+        t.True("get info: details and a cover from a file are saved together", All() == "3:7,4:8 3:7" && Genres() == "Pop,Pop", All() + Genres());
+        t.Equal("get info: as one undo", "Undo Edit Info for 2 Songs", vm.UndoLabel);
+        await Undo(() => All() == "3:9,4:8 " && Genres() == old);
+        t.True("get info: one undo brings both back", All() == "3:9,4:8 " && Genres() == old && !vm.CanUndo, All() + Genres());
+
+        files.Busy.Add(songs[0].Path);   // playing
+        await Pick(vm, Album(), "Edit…");
+        t.True("get info: a song in use waits, without an error", All() == "3:9,4:8 3:7" && rig.Ui.Errors.Count == 0 && vm.Activity?.Contains("when another song starts") == true, All() + vm.Activity);
+        await Undo(() => All() == "3:9,4:8 " && Genres() == old);
+        files.Busy.Clear();
+        t.True("get info: undone while it waited, it never gets the cover", All() == "3:9,4:8 " && Genres() == old);
+
+        GetInfoViewModel? several = null;
+        rig.Ui.OnGetInfo = info => { several = info; return false; };
+        await rig.Show(SourceKind.Artists);
+        await Pick(vm, vm.ArtistsPage.Tiles.Single(a => a.Title == "Amy"), "Edit…");
+        t.True("get info: off for several albums, and it says why", several is { ShowsCoverButtons: true, CoverOffReason.Length: > 0 }
+            && !several.LookUpCoverCommand.CanExecute(null) && !several.ChooseCoverCommand.CanExecute(null));
+
+        CoverQuestion? asked = null;
+        var fixedNames = new GetInfoViewModel([Song(1, "Amy", "Frist", 1)], covers: new GetInfoCovers(q => { asked = q; return null; }, () => Task.FromResult<byte[]?>(null)));
+        (fixedNames.AlbumArtist.Value, fixedNames.Album.Value) = ("Amy W", "First");
+        fixedNames.LookUpCoverCommand.Execute(null);
+        t.True("get info: looks for the names as just typed, and choosing none changes nothing", asked is { Artist: "Amy W", Album: "First" } && !fixedNames.CoverIsEdited);
+
+        Track guest = Song(1, "Amy", "Duets", 1), other = Song(2, "Amy feat. Bob", "Duets", 2);
+        (guest.AlbumArtist, other.AlbumArtist, guest.Path, other.Path) = ("", "", @"C:\m\Duets\1.mp3", @"C:\m\Duets\2.mp3");
+        var tools = new GetInfoCovers(null, () => Task.FromResult<byte[]?>(null));
+        t.Equal("get info: a guest in the same folder is the same album", "", new GetInfoViewModel([guest, other], covers: tools).CoverOffReason);
+        (guest.Album, other.Album) = ("", "");
+        t.True("get info: songs without an album aren't one", new GetInfoViewModel([guest, other], covers: tools).CoverOffReason.Length > 0);
+        t.True("get info: no look-up button without an online look-up", new GetInfoViewModel([guest], covers: tools) is { ShowsLookUpCover: false, ShowsCoverButtons: true });
+    }
+
+    /// <summary>Details and a cover saved together in a copy of a real file, read back, and undone.</summary>
+    private static void InfoCoverInRealFile(Check t)
+    {
+        var folder = Directory.CreateTempSubdirectory("dockhouse-info-cover-").FullName;
+        try
+        {
+            var source = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Playback"), "*.m4a").Order().First();
+            var path = Path.Combine(folder, "song.m4a");
+            File.Copy(source, path);
+            using var library = new MusicLibrary(null);
+            library.AddOrUpdateFromScan([TagReader.Read(path)]);
+            var id = library.Snapshot().Single().Id;
+            var genre = library.Get(id)!.Genre;
+            var had = library.Get(id)!.HasEmbeddedArtwork;
+            var editor = new TagEditor(library);
+            byte[] cover = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
+            var result = editor.ApplyWithCoverAsync([id], new TagEdit { Genre = "Sea Shanty" }, cover).Result;
+            var (saved, now) = (TagReader.Read(path), library.Get(id)!);
+            t.True("get info, a real file: the genre and the cover are inside", result is { Succeeded: 1, Failures.Count: 0 } && saved.Genre == "Sea Shanty"
+                && ArtworkExtractor.TryGetImageBytes(path)?.AsSpan().SequenceEqual(cover) == true, string.Join(" ", result.Failures));
+            t.True("get info, a real file: the library knows its new size", now.FileSize == new FileInfo(path).Length && now.HasEmbeddedArtwork);
+            editor.Undo();
+            t.True("get info, a real file: one undo takes both out", TagReader.Read(path) is var back && back.Genre == genre && back.HasEmbeddedArtwork == had && !editor.CanUndo);
+        }
+        finally { Directory.Delete(folder, true); }
     }
 
     private static void WaitingFiles(Check t)

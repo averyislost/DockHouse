@@ -3,6 +3,7 @@ using DockHouse.Core.Formats;
 using DockHouse.Core.Library;
 using DockHouse.Core.Models;
 using DockHouse.Core.Util;
+using DockHouse.Presentation.Cd;
 using DockHouse.Presentation.Mvvm;
 using DockHouse.Presentation.Services;
 
@@ -10,7 +11,11 @@ namespace DockHouse.Presentation.ViewModels;
 
 /// <summary>What the checkup's buttons open. LookUpCover null = there is no online look-up.</summary>
 public sealed record CheckupTools(Func<IReadOnlyList<Track>, Task> GetInfo, Func<IReadOnlyList<Track>, Task>? LookUpCover,
-    Func<IReadOnlyList<Track>, Task> ChooseCover, Func<IReadOnlyList<Track>, Task> Remove);
+    Func<IReadOnlyList<Track>, Task> ChooseCover, Func<IReadOnlyList<Track>, Task> Remove)
+{
+    /// <summary>Look Up All, for these albums, leaving the details of these songs alone; null = there is no online look-up.</summary>
+    public Func<IReadOnlyList<AlbumAsk>, IReadOnlySet<long>, Task>? LookUpAll { get; init; }
+}
 
 /// <summary>One check in the list on the left.</summary>
 public sealed class CheckupCheck(CheckupKind kind, string name, string about) : ObservableObject
@@ -79,6 +84,8 @@ public sealed class LibraryCheckupViewModel : ObservableObject, IDisposable
     private readonly IUiServices _ui;
     private readonly CheckupIgnored _ignored;
     private readonly CheckupTools _tools;
+    /// <summary>For the tests.</summary>
+    internal CheckupTools Tools => _tools;
     private readonly CheckupFolders _folders;
     private readonly Func<bool> _isScanning;
     private readonly TimeSpan _delay;
@@ -110,6 +117,7 @@ public sealed class LibraryCheckupViewModel : ObservableObject, IDisposable
         ShowCommand = new RelayCommand(() => Use(ShowAsync), () => !_isWorking && _selected is [{ Finding.NotConnected: false }]);
         RemoveCommand = new RelayCommand(() => Use(_tools.Remove), () => !_isWorking && _selected.Count > 0 && RemoveOffReason is null);
         IgnoreCommand = new RelayCommand(Ignore, () => !_isWorking && _selected.Count > 0);
+        LookUpAllCommand = new RelayCommand(() => Work = LookUpAllAsync(), () => !_isWorking && !_isChecking && ShowsLookUpAll && _views.TryGetValue(_check.Kind, out var view) && view.Found > 0);
         CheckAgainCommand = new RelayCommand(() => _ = CheckAgainAsync(), () => !_isWorking && !_isChecking);
         _timer = new Timer(_ => _ui.Post(() => _ = CheckChangesAsync()), null, Timeout.Infinite, Timeout.Infinite);
         _library.Changed += OnLibraryChanged;
@@ -132,7 +140,7 @@ public sealed class LibraryCheckupViewModel : ObservableObject, IDisposable
         set
         {
             if (value is null || !Set(ref _check, value)) return;
-            foreach (var name in new[] { nameof(ShowsCoverButtons), nameof(ShowsLookUp), nameof(ShowsGetInfo), nameof(ShowsShow), nameof(ShowsRemove) }) OnPropertyChanged(name);
+            foreach (var name in new[] { nameof(ShowsCoverButtons), nameof(ShowsLookUp), nameof(ShowsLookUpAll), nameof(ShowsGetInfo), nameof(ShowsShow), nameof(ShowsRemove) }) OnPropertyChanged(name);
             ShowRows([]);
         }
     }
@@ -181,6 +189,7 @@ public sealed class LibraryCheckupViewModel : ObservableObject, IDisposable
             _progress = null;
             OnPropertyChanged(nameof(StatusText));
             CheckAgainCommand.RaiseCanExecuteChanged();
+            LookUpAllCommand.RaiseCanExecuteChanged();
         }
     }
 
@@ -188,11 +197,13 @@ public sealed class LibraryCheckupViewModel : ObservableObject, IDisposable
 
     public bool ShowsCoverButtons => _check.Kind == CheckupKind.MissingCovers;
     public bool ShowsLookUp => ShowsCoverButtons && _tools.LookUpCover is not null;
+    public bool ShowsLookUpAll => _check.Kind is CheckupKind.MissingCovers or CheckupKind.MissingDetails && _tools.LookUpAll is not null;
     public bool ShowsGetInfo => _check.Kind is CheckupKind.AlbumGaps or CheckupKind.MissingDetails or CheckupKind.Duplicates;
     public bool ShowsShow => _check.Kind is CheckupKind.AlbumGaps or CheckupKind.MissingFiles or CheckupKind.Duplicates or CheckupKind.LowQuality;
     public bool ShowsRemove => _check.Kind is CheckupKind.MissingFiles or CheckupKind.Duplicates;
 
     public RelayCommand LookUpCoverCommand { get; }
+    public RelayCommand LookUpAllCommand { get; }
     public RelayCommand ChooseCoverCommand { get; }
     public RelayCommand GetInfoCommand { get; }
     public RelayCommand ShowCommand { get; }
@@ -232,6 +243,30 @@ public sealed class LibraryCheckupViewModel : ObservableObject, IDisposable
         finally { IsWorking = false; }
     }
 
+    /// <summary>The albums of the chosen check, each whole, with what the other check knows about them. Ignored ones stay out.</summary>
+    private async Task LookUpAllAsync()
+    {
+        IsWorking = true;
+        try
+        {
+            var kind = _check.Kind;
+            var details = _findings.GetValueOrDefault(CheckupKind.MissingDetails) ?? [];
+            var covers = _findings.GetValueOrDefault(CheckupKind.MissingCovers) ?? [];
+            var (asks, ignored) = await Task.Run(() =>
+            {
+                var wanted = (kind == CheckupKind.MissingCovers ? covers : details).Where(f => !_ignored.Has(f)).SelectMany(f => f.Songs).Select(s => s.Id).ToHashSet();
+                var leave = details.Where(_ignored.Has).SelectMany(f => f.Songs).Select(s => s.Id).ToHashSet();
+                var bare = covers.Where(f => !_ignored.Has(f)).SelectMany(f => f.Songs).Select(s => s.Id).ToHashSet();
+                var albums = AlbumMatching.Group(LibraryQuery.Albums(LibraryQuery.OfKind(_library.Snapshot(), MediaKind.Music)).SelectMany(a => a.Tracks))
+                    .Where(a => a.Songs.Any(s => wanted.Contains(s.Id)))
+                    .Select(a => new AlbumAsk(AlbumMatching.ArtistOf(a.Songs[0]), a.Songs[0].Album, a.Songs.Select(s => s.Clone()).ToList(), a.Songs.All(s => bare.Contains(s.Id)))).ToList();
+                return (albums, leave);
+            });
+            if (asks.Count > 0 && !_disposed) await _tools.LookUpAll!(asks, ignored);
+        }
+        finally { IsWorking = false; }
+    }
+
     /// <summary>The first song's file; for a missing one, what is left of its folder.</summary>
     private async Task ShowAsync(IReadOnlyList<Track> songs)
     {
@@ -260,7 +295,7 @@ public sealed class LibraryCheckupViewModel : ObservableObject, IDisposable
     private void SelectionChanged()
     {
         foreach (var name in new[] { nameof(StatusText), nameof(RemoveOffReason), nameof(IgnoreText) }) OnPropertyChanged(name);
-        foreach (var c in new[] { LookUpCoverCommand, ChooseCoverCommand, GetInfoCommand, ShowCommand, RemoveCommand, IgnoreCommand, CheckAgainCommand }) c.RaiseCanExecuteChanged();
+        foreach (var c in new[] { LookUpCoverCommand, LookUpAllCommand, ChooseCoverCommand, GetInfoCommand, ShowCommand, RemoveCommand, IgnoreCommand, CheckAgainCommand }) c.RaiseCanExecuteChanged();
     }
 
     // ---------- Checking ----------

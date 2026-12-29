@@ -240,7 +240,7 @@ public static class LibraryCheckupTests
         rig.Ui.ConfirmAnswer = true;
         window.RemoveCommand.Execute(null);
         await window.Work;
-        await Until(() => window.Rows.Count == 0);
+        await Until(() => window.Rows.Count == 0 && window.CheckAgainCommand.CanExecute(null));
         t.True("window: removed from the library, its file stays, the group is gone", library.Get(leaving) is null && songs.Take(2).All(s => File.Exists(s.Path)) && window.EmptyText == "Nothing found.");
 
         // A missing song: its message says nothing about a file that stays.

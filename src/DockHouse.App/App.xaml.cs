@@ -179,6 +179,7 @@ public partial class App : Application
             // Photos to choose are drawn by the app itself (no request); the real finder is only attached in the else branch below.
             _viewModel.AttachArtistPhotos(new Practice.DrawnPhotos(Dispatcher), new ArtistPhotoStore(Path.Combine(_debugFolder!, "ArtistPhotos")), (what, e) => Log.Error(what, e));
             _viewModel.AttachCoverSearch(PracticeCd.MadeUpCovers(TimeSpan.FromMilliseconds(600)), (what, e) => Log.Error(what, e));
+            _viewModel.AttachAlbumLookup(new Practice.PracticeAlbums());
             // Podcasts there are made up too: nothing goes online, episodes go to this run's temp folder.
             settings.PodcastFolder = Path.Combine(_debugFolder!, "podcasts");
             AttachPodcasts(new Practice.PracticePodcasts(Dispatcher), _debugFolder!, settings, () => settingsStore.Save(settings));
@@ -217,6 +218,7 @@ public partial class App : Application
             _cdServices = cds;
             _viewModel.AttachArtistPhotos(cds.ArtistPhotos!, new ArtistPhotoStore(Path.Combine(DataFolder, "ArtistPhotos")), (what, e) => Log.Error(what, e));
             _viewModel.AttachCoverSearch(cds.CoverSearch, (what, e) => Log.Error(what, e));
+            _viewModel.AttachAlbumLookup(cds.Albums!);
             AttachPodcasts(new Presentation.Podcasts.PodcastClient(), DataFolder, settings, () => settingsStore.Save(settings));
             var cdWatcher = new CdWatcher();
             _cdWatcher = cdWatcher;
@@ -285,7 +287,7 @@ public partial class App : Application
     private static int MadeUpSongCount() =>
         int.TryParse(Environment.GetEnvironmentVariable("DOCKHOUSE_DEBUG_LIBRARY"), out var n) && n > 0 ? n : 0;
 
-    /// <summary>Made-up songs, ten to an album, 1,500 artists and 30 genres at 50,000 (paths under the debug folder; no files).</summary>
+    /// <summary>Made-up songs, ten to an album, 1,500 artists and 30 genres at 50,000 (paths under the debug folder; no files). For "checkup" without a genre, so that there is something to look up.</summary>
     private IEnumerable<Track> MadeUpSongs(int count) => Enumerable.Range(0, count).Select(i =>
     {
         var album = i / 10;
@@ -294,7 +296,7 @@ public partial class App : Application
         {
             Path = Path.Combine(_debugFolder!, "made-up", artist, $"Album {album:0000}", $"{i % 10 + 1} Song {i}.mp3"),
             Title = $"Song {i}", Artist = artist, AlbumArtist = artist, Album = $"Album {album:0000}", TrackNumber = i % 10 + 1,
-            Genre = $"Genre {album % 30:00}", Year = 1960 + album % 60, DurationMs = 200_000, FileSize = 1000,
+            Genre = PracticeOpen == "checkup" ? "" : $"Genre {album % 30:00}", Year = 1960 + album % 60, DurationMs = 200_000, FileSize = 1000,
             DateAddedUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(i),
         };
     }).ToList();

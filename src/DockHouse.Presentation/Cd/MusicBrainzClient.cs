@@ -82,6 +82,77 @@ public sealed class MusicBrainzClient(HttpMessageHandler handler, LookupOptions?
         return new CoverEdition(id, ReleaseChoice.Describe(Text(release, "title"), Year(Text(release, "date")), Text(release, "country"), Text(release, "disambiguation")));
     }
 
+    // ---------- For Look Up All: by name, only when the person asks ----------
+
+    /// <summary>The releases with this name; null = no answer. An ending like "(Deluxe Edition)" isn't asked for: MusicBrainz often keeps it elsewhere.</summary>
+    internal async Task<IReadOnlyList<AlbumHit>?> FindReleasesAsync(string artist, string album, CancellationToken ct)
+    {
+        var query = $"release:{Phrase(ArtistNames.WithoutEnding(album))} AND artist:{Phrase(artist)}";
+        var answer = await _http.GetAsync($"{ReleaseRoot}?query={Uri.EscapeDataString(query)}&fmt=json&limit=100", "application/json", ct).ConfigureAwait(false);
+        return answer.Ok ? Items(answer.Body!, "releases", Hit) : null;
+    }
+
+    private static AlbumHit? Hit(JsonElement release)
+    {
+        if (NullIfEmpty(Text(release, "id")) is not { } id) return null;
+        var discs = Media(release).Select(m => Int(m, "track-count")).ToList();
+        var songs = discs.Sum() is > 0 and var sum ? sum : Int(release, "track-count");
+        var status = Text(release, "status");
+        return new AlbumHit(id, GroupOf(release) is { } g ? NullIfEmpty(Text(g, "id")) : null, Text(release, "title"), Credit(release).Name, songs, string.Join('+', discs),
+            status.Length == 0 || status == "Official");
+    }
+
+    /// <summary>One release with its songs; Answered = false when there was no answer, Release null when it is gone or damaged.</summary>
+    internal async Task<(bool Answered, AlbumRelease? Release)> ReleaseAsync(string releaseId, CancellationToken ct)
+    {
+        if (!Guid.TryParseExact(releaseId, "D", out var id)) return (true, null);
+        var answer = await _http.GetAsync($"{ReleaseRoot}/{id:D}?{Inc}", "application/json", ct).ConfigureAwait(false);
+        return answer.Ok ? (true, ParseAlbum(answer.Body!)) : (answer.NotFound, null);
+    }
+
+    internal static AlbumRelease? ParseAlbum(byte[] json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var release = doc.RootElement;
+            if (release.ValueKind != JsonValueKind.Object || NullIfEmpty(Text(release, "id")) is not { } id) return null;
+            var group = GroupOf(release);
+            var artist = Credit(release).Name;
+            var media = Media(release);
+            var songs = new List<AlbumSong>();
+            foreach (var (medium, i) in media.Select((m, i) => (m, i)))
+            {
+                if (!medium.TryGetProperty("tracks", out var tracks) || tracks.ValueKind != JsonValueKind.Array) continue;
+                foreach (var track in tracks.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object))
+                {
+                    var recording = track.TryGetProperty("recording", out var r) && r.ValueKind == JsonValueKind.Object ? r : default(JsonElement?);
+                    string From(Func<JsonElement, string> read) => read(track) is { Length: > 0 } own ? own : recording is { } rec ? read(rec) : "";
+                    var length = Int(track, "length") is > 0 and var ms ? ms : recording is { } of ? Int(of, "length") : 0;
+                    songs.Add(new AlbumSong(Int(medium, "position") is > 0 and var disc ? disc : i + 1, Int(track, "position"), From(e => Text(e, "title")),
+                        From(e => Credit(e).Name) is { Length: > 0 } by ? by : artist, length));
+                }
+            }
+            // The album's own year and genre first: the same whichever edition was found.
+            var year = group is { } g ? Year(Text(g, "first-release-date")) : 0;
+            var genre = group is { } g2 ? TopGenre(g2) : "";
+            var hasCover = release.TryGetProperty("cover-art-archive", out var art) && art.ValueKind == JsonValueKind.Object
+                && art.TryGetProperty("front", out var front) && front.ValueKind == JsonValueKind.True;
+            return new AlbumRelease(id, group is { } g3 ? NullIfEmpty(Text(g3, "id")) : null, Text(release, "title"), artist, year > 0 ? year : Year(Text(release, "date")),
+                genre.Length > 0 ? genre : TopGenre(release), hasCover, Math.Max(1, media.Count), songs);
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException)   // as in Parse
+        {
+            return null;
+        }
+    }
+
+    private static List<JsonElement> Media(JsonElement release) => release.TryGetProperty("media", out var m) && m.ValueKind == JsonValueKind.Array
+        ? m.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object).ToList() : [];
+
+    private static JsonElement? GroupOf(JsonElement release) =>
+        release.TryGetProperty("release-group", out var g) && g.ValueKind == JsonValueKind.Object ? g : null;
+
     // ---------- For artist photos ----------
 
     private int _forCds;

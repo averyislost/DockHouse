@@ -109,6 +109,8 @@
                         <Setter Property="Margin" Value="0,6,8,0" />
                     </Style>
                 </WrapPanel.Resources>
+                <Button Content="Look Up All…" Command="{Binding LookUpAllCommand}" Visibility="{Binding ShowsLookUpAll, Converter={StaticResource BoolToVis}}"
+                        ToolTip="Looks these albums up on MusicBrainz. Nothing is saved before you have seen what was found." />
                 <Button Content="Look Up Album Art…" Command="{Binding LookUpCoverCommand}" Visibility="{Binding ShowsLookUp, Converter={StaticResource BoolToVis}}" />
                 <Button Content="Choose Cover from File…" Command="{Binding ChooseCoverCommand}" Visibility="{Binding ShowsCoverButtons, Converter={StaticResource BoolToVis}}" />
                 <Button Content="Get Info…" Command="{Binding GetInfoCommand}" Visibility="{Binding ShowsGetInfo, Converter={StaticResource BoolToVis}}" />

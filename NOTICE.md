@@ -40,8 +40,9 @@ The installer puts their licence texts next to `DockHouse.exe`: `NAudio-LICENSE.
 ## Online services
 
 When an audio CD is put in, DockHouse looks it up with numbers worked out from its table of contents, and asks
-for the cover with the ids MusicBrainz answered. Only if you use "Look Up Cover…" (right-click on the cover) or "Look Up Album Art…" (right-click on an album in
-the library) are the artist and album in that window sent to MusicBrainz too. Nothing else is sent (no account, no drive serial).
+for the cover with the ids MusicBrainz answered. Only if you use "Look Up Cover…" (right-click on the cover, or in Get Info) or "Look Up Album Art…" (right-click on an album in
+the library) are the artist and album in that window sent to MusicBrainz too. "Look Up All…" in Library Checkup sends the artist and album of each album it lists,
+only after you click it; song names are compared on your PC and never sent. Nothing else is sent (no account, no drive serial).
 Every request names the app, its version and its page (<https://github.com/averyislost/DockHouse>), never the person using it. None of these services' code is part of DockHouse.
 
 Artists shows album art. Only when you right-click an artist and use "Choose Artist Photo…" does DockHouse look for photos. It
@@ -51,7 +52,7 @@ in your own Windows user folder; "Use Album Art" deletes it.
 
 | Service | Use | Terms |
 |---|---|---|
-| MusicBrainz (<https://musicbrainz.org>) | Album, artist and song names; finding an album by name for "Look Up Cover…" and "Look Up Album Art…"; finding an artist for a photo | The core data is CC0 (public domain); genres come from its users' tags, which MusicBrainz offers under CC BY-NC-SA 3.0 |
+| MusicBrainz (<https://musicbrainz.org>) | Album, artist and song names; finding an album by name for "Look Up Cover…", "Look Up Album Art…" and "Look Up All…"; finding an artist for a photo | The core data is CC0 (public domain); genres come from its users' tags, which MusicBrainz offers under CC BY-NC-SA 3.0 |
 | Cover Art Archive (<https://coverartarchive.org>) | The front cover | The covers belong to their copyright holders; used under the Cover Art Archive's terms |
 | CUETools Database (<http://db.cuetools.net>) | Checksums that tell whether a song was read perfectly | Its contents are public domain. It is only asked, never sent results; the checksum code is DockHouse's own, written after the rules in CUETools' published source |
 | Wikidata (<https://www.wikidata.org>) | Which picture shows an artist | CC0 (public domain) |
