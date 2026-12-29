@@ -86,6 +86,10 @@ Your library and settings stay on your PC, in your own Windows user folder. Ther
 - Looking up missing or messy song details
 - A "Repair this iPod" check
 
+## Support DockHouse
+
+DockHouse is free for everyone, and it will stay that way. Every feature is included, with nothing locked and no ads. If you enjoy it and would like to help, you can [leave a tip on Ko-fi](https://ko-fi.com/averyislost). Donations are completely optional and don't unlock anything.
+
 ## Licence and credits
 
 DockHouse is free software under the [GNU GPL, version 3 or later](LICENSE), with no warranty. Its iPod support is ported from [iOpenPod](https://github.com/TheRealSavi/iOpenPod). Album and artist information comes from [MusicBrainz](https://musicbrainz.org) ([support them](https://metabrainz.org/donate)). All credits are in [NOTICE.md](NOTICE.md).

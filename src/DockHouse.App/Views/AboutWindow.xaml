@@ -123,6 +123,7 @@
         <!-- The licence line matches NOTICE.md: DockHouse is GPL, so not "All rights reserved". -->
         <TextBlock Text="© 2026 averyislost. Free software under the GNU GPL, version 3 or later, with no warranty."
                    Style="{StaticResource Line}" Margin="24,4,24,0" />
+        <TextBlock Style="{StaticResource Line}" Margin="24,12,24,0" Foreground="{DynamicResource AboutText}"><Run Text="DockHouse is free for everyone, and always will be. Donations are optional. " /><Hyperlink NavigateUri="https://ko-fi.com/averyislost" RequestNavigate="OnLink">Support me</Hyperlink><Run Text="." /></TextBlock>
         <Button Content="OK" IsDefault="True" IsCancel="True" Width="96" Height="30" Margin="0,20,0,28" HorizontalAlignment="Center"
                 FontSize="14" FontWeight="Bold" Foreground="White" Cursor="Hand" FocusVisualStyle="{StaticResource FocusVisualPill}">
             <Button.Template>
