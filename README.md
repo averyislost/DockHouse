@@ -8,15 +8,15 @@ Your music library, your CDs, and your iPod, all in one place. DockHouse is a fr
 
 ## Features of DockHouse
 
-**Library**: add your personal music folders (nothing is moved or copied into the application). DockHouse reads MP3, AAC/M4A, ALAC, FLAC, WAV, AIFF, Ogg, Opus and WMA. DockHouse will keep watching the folders you add for any changes. DockHouse has been built to support large music libraries.
-**Views**: Cover Flow and pages for Artists, Albums, Genres and Recently Added, in light or dark, with a choice of accent colours.
-**Playback**: gapless or crossfade, Up Next, shuffle and repeat, volume levelling, a 10-band equalizer, a sleep timer, a mini player and a full-screen nautical-inspired porthole visualizer. Works with media keys and Windows' own media controls.
-**Playlists**: standard, and smart playlists with your own rules. You can also describe a playlist in plain words ("an hour of jazz and folk, 4 stars or more") and DockHouse makes the rules. Works best with "Genre" filled out in song details. 
-**Get Info**: edit the details of one song or hundreds at once, with undo.
-**Library Checkup** finds missing covers, gaps in albums and duplicates for bulk editing. 
-**CDs**: play or import CDs as FLAC, ALAC, AAC or MP3. Names and covers are looked up, and songs are checked against the CUETools Database for accuracy. 
-**iPod**: sync your whole library or only what you choose, with a preview before anything changes. Play counts and ratings sync back and forth, songs the iPod can't play are converted, and music can be copied back to the PC.
-**Podcasts and audiobooks**, also capable of syncing to iPod.
+- **Library**: add your personal music folders (nothing is moved or copied into the application). DockHouse reads MP3, AAC/M4A, ALAC, FLAC, WAV, AIFF, Ogg, Opus and WMA. DockHouse will keep watching the folders you add for any changes. DockHouse has been built to support large music libraries.
+- **Views**: Cover Flow and pages for Artists, Albums, Genres and Recently Added, in light or dark, with a choice of accent colours.
+- **Playback**: gapless or crossfade, Up Next, shuffle and repeat, volume levelling, a 10-band equalizer, a sleep timer, a mini player and a full-screen nautical-inspired porthole visualizer. Works with media keys and Windows' own media controls.
+- **Playlists**: standard, and smart playlists with your own rules. You can also describe a playlist in plain words ("an hour of jazz and folk, 4 stars or more") and DockHouse makes the rules. Works best with "Genre" filled out in song details. 
+- **Get Info**: edit the details of one song or hundreds at once, with undo.
+- **Library Checkup** finds missing covers, gaps in albums and duplicates for bulk editing. 
+- **CDs**: play or import CDs as FLAC, ALAC, AAC or MP3. Names and covers are looked up, and songs are checked against the CUETools Database for accuracy. 
+- **iPod**: sync your whole library or only what you choose, with a preview before anything changes. Play counts and ratings sync back and forth, songs the iPod can't play are converted, and music can be copied back to the PC.
+- **Podcasts and audiobooks**, also capable of syncing to iPod.
 
 ## Screenshots
 
