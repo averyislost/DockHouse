@@ -597,6 +597,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     ScheduleRefresh(TimeSpan.FromMilliseconds(600));
                     break;
                 case LibraryChangeKind.TracksAdded:
+                    NoteAdded(e.TrackIds);
+                    goto case LibraryChangeKind.Reloaded;
                 case LibraryChangeKind.Reloaded:
                     ScheduleRefresh(_isScanning ? TimeSpan.FromSeconds(1.5) : TimeSpan.FromMilliseconds(400));
                     break;
@@ -677,6 +679,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         FlushEqualizerSave();   // all settings, equalizer changes made a moment ago included
         _searchTimer.Dispose();
         _libraryRefreshTimer.Dispose();
+        _guestTimer?.Dispose();
     }
 
     public void SaveSettings() => _settingsStore.Save(_settings);

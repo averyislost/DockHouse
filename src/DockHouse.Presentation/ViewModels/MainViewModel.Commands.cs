@@ -136,6 +136,7 @@ public sealed partial class MainViewModel
         PlayPauseCommand = new RelayCommand(PlayPause);
         PlaybackSettingsCommand = new RelayCommand(OpenPlaybackSettings);
         ToggleSmoothScrollingCommand = new RelayCommand(() => SmoothScrolling = !SmoothScrolling);
+        ToggleMoveFeaturedArtistsCommand = new RelayCommand(ToggleMoveFeaturedArtists);
         NextCommand = new RelayCommand(Next);
         PreviousCommand = new RelayCommand(Previous);
         ToggleShuffleCommand = new RelayCommand(() => Shuffle = !Shuffle);

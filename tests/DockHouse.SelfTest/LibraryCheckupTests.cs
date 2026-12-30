@@ -212,9 +212,9 @@ public static class LibraryCheckupTests
         string Rows() => string.Join(" | ", window!.Rows.Select(r => (r.IsHeading ? "# " : "") + r.Title));
 
         Open();
-        t.True("window: nothing yet", Counts() == "…,…,…,…,…,…" && window!.EmptyText == "Checking…");
+        t.True("window: nothing yet", Counts() == "…,…,…,…,…,…,…" && window!.EmptyText == "Checking…");
         await window!.CheckAgainAsync();
-        t.Equal("window: the counts, audiobooks left out", "2,0,1,1,1,0", Counts());
+        t.Equal("window: the counts, audiobooks left out", "2,0,1,0,1,1,0", Counts());
         t.True("window: done", !window.IsChecking && window.StatusText == "" && window.CheckAgainCommand.CanExecute(null));
         t.True("window: covers; no look-up without the service", Rows() == "First | Best" && window.ShowsCoverButtons && !window.ShowsLookUp && !window.ShowsRemove);
         window.Select(window.Rows);
@@ -297,7 +297,7 @@ public static class LibraryCheckupTests
         // From the menu, with the real tools.
         rig.Ui.OnLibraryCheckup = w => window = w;
         vm.LibraryCheckupCommand.Execute(null);
-        t.True("menu: File > Library Checkup opens it", window is { Checks.Count: 6 });
+        t.True("menu: File > Library Checkup opens it", window is { Checks.Count: 7 });
         await window!.LastCheck;
         t.True("menu: Remove takes a list of songs", vm.RemoveFromLibraryCommand.CanExecute(library.Snapshot()) && !vm.RemoveFromLibraryCommand.CanExecute(new List<Track>()));
     }

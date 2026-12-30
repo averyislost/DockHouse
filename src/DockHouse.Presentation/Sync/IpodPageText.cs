@@ -296,6 +296,8 @@ public static class IpodPageText
         return $"{line} {TimeFormat.Count(staying, "song", "songs")} {(one ? "is" : "are")} already {(lossy ? "at or below it" : "in a smaller format")} and {(one ? "stays as it is" : "stay as they are")}.";
     }
 
+    /// <summary>Under "Move featured artists to song names on this iPod".</summary>
+    public const string GuestsLine = "Changes only this iPod, not your library or music files.";
     /// <summary>Under "Choose target format" while it is off: what DockHouse does by itself.</summary>
     public const string AutoFormatLine = "Incompatible songs are automatically converted to the highest available iPod-compatible format.";
 

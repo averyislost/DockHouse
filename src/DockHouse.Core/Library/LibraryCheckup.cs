@@ -8,7 +8,7 @@ using DockHouse.Core.Util;
 namespace DockHouse.Core.Library;
 
 /// <summary>The checks, in the order they are listed. The names are saved with the ignored items: don't rename them.</summary>
-public enum CheckupKind { MissingCovers, AlbumGaps, MissingDetails, MissingFiles, Duplicates, LowQuality }
+public enum CheckupKind { MissingCovers, AlbumGaps, MissingDetails, MissingFiles, Duplicates, LowQuality, FeaturedArtists }
 
 /// <summary>One thing a check found: an album, a song, the copies of a song, or a folder that isn't connected.</summary>
 /// <param name="Keys">What Ignore remembers: the album, or each of the songs (by path).</param>
@@ -144,6 +144,25 @@ public static class LibraryCheckup
                 found.Add(OfSong(CheckupKind.MissingDetails, t, "No " + (missing.Count == 1 ? missing[0] : $"{string.Join(", ", missing.SkipLast(1))} or {missing[^1]}")));
         }
         return found;
+    }
+
+    // ---------- Featured artists ----------
+
+    /// <summary>Songs whose artist also names a guest ("Ann feat. Bob"), with what they would become (<see cref="FeaturedArtists"/>).</summary>
+    public static List<CheckupFinding> GuestsInArtists(IReadOnlyList<LibraryQuery.AlbumGroup> albums, CancellationToken ct = default)
+    {
+        var songs = albums.SelectMany(a => a.Tracks).ToList();
+        var edits = FeaturedArtists.Edits(songs, songs);
+        ct.ThrowIfCancellationRequested();
+        return songs.Where(t => edits.ContainsKey(t.Id)).Select(t =>
+        {
+            var edit = edits[t.Id];
+            var parts = new List<string>(3);
+            if (edit.Title is not null) parts.Add($"\u201c{edit.Title}\u201d");
+            if (edit.Artist is not null) parts.Add($"by {edit.Artist}");
+            if (edit.AlbumArtist is not null && edit.AlbumArtist != edit.Artist) parts.Add($"album artist {edit.AlbumArtist}");
+            return OfSong(CheckupKind.FeaturedArtists, t, "Becomes " + string.Join(", ", parts).Replace("\u201d, by", "\u201d by"));
+        }).ToList();
     }
 
     // ---------- Files ----------

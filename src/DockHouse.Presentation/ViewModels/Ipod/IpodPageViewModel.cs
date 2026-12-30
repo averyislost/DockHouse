@@ -606,6 +606,13 @@ public sealed partial class IpodPageViewModel : ObservableObject, IDisposable
         set { if (value != SyncsPodcasts) ChangeKinds(s => s.SkipPodcasts = !value, nameof(SyncsPodcasts)); }
     }
 
+    /// <summary>This iPod lists songs under their main artist only, whatever the library says; library and files stay as they are.</summary>
+    public bool MovesGuests
+    {
+        get => _selection.GuestsInTitles;
+        set { if (value != MovesGuests) ChangeKinds(s => s.GuestsInTitles = value, nameof(MovesGuests)); }
+    }
+
     private void ChangeKinds(Action<IpodSelection> change, string property)
     {
         if (_disposed || IsSyncing) return;
@@ -649,6 +656,7 @@ public sealed partial class IpodPageViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(EjectWhenDone));
         OnPropertyChanged(nameof(SyncsAudiobooks));
         OnPropertyChanged(nameof(SyncsPodcasts));
+        OnPropertyChanged(nameof(MovesGuests));
     }
 
     // ---------- Saving choices (decision 2) ----------

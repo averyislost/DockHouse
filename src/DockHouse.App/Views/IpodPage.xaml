@@ -369,6 +369,8 @@
                     <CheckBox Content="Sync podcasts" IsChecked="{Binding SyncsPodcasts}" Margin="0,8,0,0" HorizontalAlignment="Left"
                               Visibility="{Binding HasPodcasts, Converter={StaticResource BoolToVis}}" />
                     <CheckBox Content="Eject when done" IsChecked="{Binding EjectWhenDone}" Margin="0,8,0,0" HorizontalAlignment="Left" />
+                    <CheckBox Content="Move featured artists to song names on this iPod" IsChecked="{Binding MovesGuests}" Margin="0,8,0,0" HorizontalAlignment="Left" />
+                    <TextBlock Text="{x:Static sync:IpodPageText.GuestsLine}" Style="{StaticResource Muted}" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" Margin="0,4,0,2" />
 
                     <!-- The format setting: IpodPageViewModel.Format holds the sizes, the advice and the overrides. Off (the usual
                          case), DockHouse converts what needs converting to the best format (ALAC); on shows the choices. -->

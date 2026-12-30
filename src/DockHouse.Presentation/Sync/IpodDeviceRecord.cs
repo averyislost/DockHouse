@@ -99,6 +99,9 @@ public sealed class IpodSelection
     public bool SkipAudiobooks { get; set; }
     /// <summary>"Sync podcasts" is off, as <see cref="SkipAudiobooks"/>.</summary>
     public bool SkipPodcasts { get; set; }
+    /// <summary>"Move featured artists to song names on this iPod": only what the iPod gets (<see cref="DockHouse.Core.Library.FeaturedArtists.ForIpod"/>);
+    /// the library and the files stay as they are. Off in older records.</summary>
+    public bool GuestsInTitles { get; set; }
 
     /// <summary>The <paramref name="albumKeys"/> that aren't ticked yet, by themselves or through their artist, each once.</summary>
     public List<string> MissingAlbums(IEnumerable<string> albumKeys)
@@ -114,7 +117,7 @@ public sealed class IpodSelection
     {
         PlaylistIds = [.. PlaylistIds], Artists = [.. Artists], Genres = [.. Genres], AlbumKeys = [.. AlbumKeys],
         SongIds = [.. SongIds], ArtistsLinked = ArtistsLinked, AlbumsJoined = AlbumsJoined, FollowIpod = FollowIpod, FoundOnIpod = [.. FoundOnIpod],
-        SkipAudiobooks = SkipAudiobooks, SkipPodcasts = SkipPodcasts,
+        SkipAudiobooks = SkipAudiobooks, SkipPodcasts = SkipPodcasts, GuestsInTitles = GuestsInTitles,
     };
 }
 

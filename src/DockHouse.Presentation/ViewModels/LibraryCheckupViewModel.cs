@@ -15,6 +15,9 @@ public sealed record CheckupTools(Func<IReadOnlyList<Track>, Task> GetInfo, Func
 {
     /// <summary>Look Up All, for these albums, leaving the details of these songs alone; null = there is no online look-up.</summary>
     public Func<IReadOnlyList<AlbumAsk>, IReadOnlySet<long>, Task>? LookUpAll { get; init; }
+
+    /// <summary>Moves the songs' featured artists into their names, in the files too: it asks first. Null = not offered.</summary>
+    public Func<IReadOnlyList<Track>, Task>? MoveGuests { get; init; }
 }
 
 /// <summary>One check in the list on the left.</summary>
@@ -118,6 +121,7 @@ public sealed class LibraryCheckupViewModel : ObservableObject, IDisposable
         RemoveCommand = new RelayCommand(() => Use(_tools.Remove), () => !_isWorking && _selected.Count > 0 && RemoveOffReason is null);
         IgnoreCommand = new RelayCommand(Ignore, () => !_isWorking && _selected.Count > 0);
         LookUpAllCommand = new RelayCommand(() => Work = LookUpAllAsync(), () => !_isWorking && !_isChecking && ShowsLookUpAll && _views.TryGetValue(_check.Kind, out var view) && view.Found > 0);
+        MoveGuestsCommand = new RelayCommand(() => Work = MoveGuestsAsync(), () => !_isWorking && !_isChecking && ShowsMoveGuests && (_selected.Count > 0 || _views.TryGetValue(_check.Kind, out var view) && view.Found > 0));
         CheckAgainCommand = new RelayCommand(() => _ = CheckAgainAsync(), () => !_isWorking && !_isChecking);
         _timer = new Timer(_ => _ui.Post(() => _ = CheckChangesAsync()), null, Timeout.Infinite, Timeout.Infinite);
         _library.Changed += OnLibraryChanged;
@@ -128,6 +132,7 @@ public sealed class LibraryCheckupViewModel : ObservableObject, IDisposable
         new(CheckupKind.MissingCovers, "Missing covers", "Albums without a picture in their files or folder."),
         new(CheckupKind.AlbumGaps, "Gaps in albums", "Albums with track numbers missing. Only wanted a few of the songs? Choose Ignore."),
         new(CheckupKind.MissingDetails, "Missing details", "Songs without a title, artist, album, track number, year or genre."),
+        new(CheckupKind.FeaturedArtists, "Featured artists", "Songs listed under names like \u201cAnn feat. Bob\u201d. Moving the guest into the song name lists them under Ann. This changes your music files."),
         new(CheckupKind.MissingFiles, "Missing files", "Songs in your library whose file can't be found."),
         new(CheckupKind.Duplicates, "Possible duplicates", "Songs with the same artist and title and about the same length. A song that is on an album and on a best-of is listed too."),
         new(CheckupKind.LowQuality, "Low quality", "MP3 and WMA under 192 kbps, AAC and Ogg under 128, Opus under 96."),
@@ -140,7 +145,7 @@ public sealed class LibraryCheckupViewModel : ObservableObject, IDisposable
         set
         {
             if (value is null || !Set(ref _check, value)) return;
-            foreach (var name in new[] { nameof(ShowsCoverButtons), nameof(ShowsLookUp), nameof(ShowsLookUpAll), nameof(ShowsGetInfo), nameof(ShowsShow), nameof(ShowsRemove) }) OnPropertyChanged(name);
+            foreach (var name in new[] { nameof(ShowsCoverButtons), nameof(ShowsLookUp), nameof(ShowsLookUpAll), nameof(ShowsGetInfo), nameof(ShowsShow), nameof(ShowsRemove), nameof(ShowsMoveGuests) }) OnPropertyChanged(name);
             ShowRows([]);
         }
     }
@@ -190,6 +195,7 @@ public sealed class LibraryCheckupViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(StatusText));
             CheckAgainCommand.RaiseCanExecuteChanged();
             LookUpAllCommand.RaiseCanExecuteChanged();
+            MoveGuestsCommand.RaiseCanExecuteChanged();
         }
     }
 
@@ -198,11 +204,16 @@ public sealed class LibraryCheckupViewModel : ObservableObject, IDisposable
     public bool ShowsCoverButtons => _check.Kind == CheckupKind.MissingCovers;
     public bool ShowsLookUp => ShowsCoverButtons && _tools.LookUpCover is not null;
     public bool ShowsLookUpAll => _check.Kind is CheckupKind.MissingCovers or CheckupKind.MissingDetails && _tools.LookUpAll is not null;
-    public bool ShowsGetInfo => _check.Kind is CheckupKind.AlbumGaps or CheckupKind.MissingDetails or CheckupKind.Duplicates;
+    public bool ShowsGetInfo => _check.Kind is CheckupKind.AlbumGaps or CheckupKind.MissingDetails or CheckupKind.Duplicates or CheckupKind.FeaturedArtists;
     public bool ShowsShow => _check.Kind is CheckupKind.AlbumGaps or CheckupKind.MissingFiles or CheckupKind.Duplicates or CheckupKind.LowQuality;
     public bool ShowsRemove => _check.Kind is CheckupKind.MissingFiles or CheckupKind.Duplicates;
 
+    public bool ShowsMoveGuests => _check.Kind == CheckupKind.FeaturedArtists && _tools.MoveGuests is not null;
+
     public RelayCommand LookUpCoverCommand { get; }
+    public RelayCommand MoveGuestsCommand { get; }
+    /// <summary>With no line chosen it is for all of them.</summary>
+    public string MoveGuestsText => _selected.Count > 0 ? "Move Selected to Song Names\u2026" : "Move All to Song Names\u2026";
     public RelayCommand LookUpAllCommand { get; }
     public RelayCommand ChooseCoverCommand { get; }
     public RelayCommand GetInfoCommand { get; }
@@ -240,6 +251,19 @@ public sealed class LibraryCheckupViewModel : ObservableObject, IDisposable
     {
         IsWorking = true;
         try { await tool(_selected.SelectMany(r => r.Songs).Distinct().ToList()); }
+        finally { IsWorking = false; }
+    }
+
+    /// <summary>The chosen songs, or all of them; ignored ones only when chosen.</summary>
+    private async Task MoveGuestsAsync()
+    {
+        IsWorking = true;
+        try
+        {
+            var songs = _selected.Count > 0 ? _selected.SelectMany(r => r.Songs).ToList()
+                : (_findings.GetValueOrDefault(CheckupKind.FeaturedArtists) ?? []).Where(f => !_ignored.Has(f)).SelectMany(f => f.Songs).ToList();
+            await _tools.MoveGuests!(songs);
+        }
         finally { IsWorking = false; }
     }
 
@@ -294,8 +318,8 @@ public sealed class LibraryCheckupViewModel : ObservableObject, IDisposable
 
     private void SelectionChanged()
     {
-        foreach (var name in new[] { nameof(StatusText), nameof(RemoveOffReason), nameof(IgnoreText) }) OnPropertyChanged(name);
-        foreach (var c in new[] { LookUpCoverCommand, LookUpAllCommand, ChooseCoverCommand, GetInfoCommand, ShowCommand, RemoveCommand, IgnoreCommand, CheckAgainCommand }) c.RaiseCanExecuteChanged();
+        foreach (var name in new[] { nameof(StatusText), nameof(RemoveOffReason), nameof(IgnoreText), nameof(MoveGuestsText) }) OnPropertyChanged(name);
+        foreach (var c in new[] { LookUpCoverCommand, LookUpAllCommand, MoveGuestsCommand, ChooseCoverCommand, GetInfoCommand, ShowCommand, RemoveCommand, IgnoreCommand, CheckAgainCommand }) c.RaiseCanExecuteChanged();
     }
 
     // ---------- Checking ----------
@@ -339,6 +363,7 @@ public sealed class LibraryCheckupViewModel : ObservableObject, IDisposable
             {
                 (CheckupKind.AlbumGaps, LibraryCheckup.AlbumGaps(albums, ct)), (CheckupKind.MissingDetails, LibraryCheckup.MissingDetails(albums, ct)),
                 (CheckupKind.Duplicates, LibraryCheckup.Duplicates(albums, ct)), (CheckupKind.LowQuality, LibraryCheckup.LowQuality(albums, ct)),
+                (CheckupKind.FeaturedArtists, LibraryCheckup.GuestsInArtists(albums, ct)),
             }, ct), ct);
             var watched = _library.WatchFolders;
             await FoundAsync(await Task.Run(() =>

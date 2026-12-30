@@ -71,6 +71,9 @@
                 </MenuItem>
                 <MenuItem Header="Remove from _Library…" Command="{Binding RemoveFromLibraryCommand}" IsEnabled="{Binding ShowsSongs}" />
                 <Separator />
+                <MenuItem Header="Move _Featured Artists to Song Names" Command="{Binding ToggleMoveFeaturedArtistsCommand}" IsChecked="{Binding MovesFeaturedArtists, Mode=OneWay}"
+                          ToolTip="For songs as they are added. Changes your music files." />
+                <Separator />
                 <MenuItem Header="_Equalizer…" Command="{Binding EqualizerCommand}" InputGestureText="Ctrl+Alt+E" />
                 <MenuItem Header="Playback _Settings…" Command="{Binding PlaybackSettingsCommand}" InputGestureText="Ctrl+," />
             </MenuItem>

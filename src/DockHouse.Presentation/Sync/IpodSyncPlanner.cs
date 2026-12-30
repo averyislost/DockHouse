@@ -23,6 +23,7 @@ public static partial class IpodSyncPlanner
 {
     public static IpodSyncPlan Plan(IpodSyncInput input)
     {
+        if ((input.Selection ?? input.Record?.Selection)?.GuestsInTitles == true) input = WithGuestsInTitles(input);
         var w = new Work(input);
         w.LinkFromRecord();
         w.RelinkByFile();
@@ -33,6 +34,18 @@ public static partial class IpodSyncPlanner
         w.PlanNewSongs();
         w.PlanPlays();
         return w.Finish(PlanPlaylists(w));
+    }
+
+    /// <summary>The same input with the songs as this iPod is to show them. The format rules still get the library's own artist and album.</summary>
+    private static IpodSyncInput WithGuestsInTitles(IpodSyncInput input)
+    {
+        var own = input.Library.GroupBy(t => t.Id).ToDictionary(g => g.Key, g => g.First());
+        var format = input.FormatFor;
+        return input with
+        {
+            Library = input.Library.Select(FeaturedArtists.ForIpod).ToList(),
+            FormatFor = t => format(own.TryGetValue(t.Id, out var o) ? FeaturedArtists.AsInLibrary(t, o) : t),
+        };
     }
 
     /// <summary>

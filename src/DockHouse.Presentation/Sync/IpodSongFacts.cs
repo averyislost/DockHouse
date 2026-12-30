@@ -15,9 +15,13 @@ public static class IpodSongFacts
     /// <summary>
     /// Title, artist and album folded so harmless differences (case, spacing, full-width letters) don't matter:
     /// each part NFKC-normalised, lower-cased, whitespace collapsed and trimmed. Null counts as empty.
+    /// "Song" by "Ann feat. Bob" and "Song ft. Bob" by "Ann" are the same song (<see cref="FeaturedArtists"/>): the iPod may have either.
     /// </summary>
-    public static string MatchKey(string? title, string? artist, string? album) =>
-        string.Join(Separator, Fold(title), Fold(artist), Fold(album));
+    public static string MatchKey(string? title, string? artist, string? album)
+    {
+        if (FeaturedArtists.Move(title ?? "", artist ?? "") is { } moved) (title, artist) = moved;
+        return string.Join(Separator, Fold(title), Fold(artist), Fold(album));
+    }
 
     /// <summary>The match key of a library song (display title, artist, album).</summary>
     public static string MatchKey(Track t) => MatchKey(t.DisplayTitle, t.Artist, t.Album);
@@ -94,6 +98,7 @@ public static class IpodSongFacts
     /// The album artist the iPod gets. It groups an album's songs by this or else by each song's own artist, compilations too, so a
     /// song whose album is by various artists, or was joined under one (<see cref="Track.SharedAlbumArtist"/>), always names one. A marked
     /// album all by one artist doesn't become "Various Artists" (<see cref="Track.OneArtist"/>).
+    /// A classic without a list of albums in its database shows all songs of one album name as one album, whatever is sent here.
     /// </summary>
     public static string IpodAlbumArtist(Track t) =>
         string.IsNullOrWhiteSpace(t.AlbumArtist) && t.IsMusic && (t.Compilation || t.SharedAlbumArtist is not null) ? t.OneArtist ?? t.EffectiveAlbumArtist : t.AlbumArtist;

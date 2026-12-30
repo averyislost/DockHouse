@@ -113,6 +113,8 @@
                         ToolTip="Looks these albums up on MusicBrainz. Nothing is saved before you have seen what was found." />
                 <Button Content="Look Up Album Art…" Command="{Binding LookUpCoverCommand}" Visibility="{Binding ShowsLookUp, Converter={StaticResource BoolToVis}}" />
                 <Button Content="Choose Cover from File…" Command="{Binding ChooseCoverCommand}" Visibility="{Binding ShowsCoverButtons, Converter={StaticResource BoolToVis}}" />
+                <Button Content="{Binding MoveGuestsText}" Command="{Binding MoveGuestsCommand}" Visibility="{Binding ShowsMoveGuests, Converter={StaticResource BoolToVis}}"
+                        ToolTip="Saves the new artist and song name into your music files. DockHouse asks before it changes anything." />
                 <Button Content="Get Info…" Command="{Binding GetInfoCommand}" Visibility="{Binding ShowsGetInfo, Converter={StaticResource BoolToVis}}" />
                 <Button Content="Show in File Explorer" Command="{Binding ShowCommand}" Visibility="{Binding ShowsShow, Converter={StaticResource BoolToVis}}" />
                 <Button Content="Remove from Library…" Command="{Binding RemoveCommand}" Visibility="{Binding ShowsRemove, Converter={StaticResource BoolToVis}}" />

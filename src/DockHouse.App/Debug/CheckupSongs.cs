@@ -39,6 +39,8 @@ public static class CheckupSongs
         var (one, two, three) = (Add("Red Kettle", "Steam", 1, "Whistle"), Add("Red Kettle", "Best of Red Kettle", 1, "Whistle", AudioFormat.Mp3, 256), Add("Red Kettle", "Steam (Old Copy)", 1, "Whistle", AudioFormat.Mp3, 128));
         (two.DurationMs, three.DurationMs) = (one.DurationMs + 400, one.DurationMs + 900);
         foreach (var n in Enumerable.Range(1, 3)) (Add("Slow Harbor", "Not Online", n, $"Unheard {n}").Year) = 0;
+        Add("Mara Lindt feat. Old Lantern", "Lanterns Out", 1, "First Light").AlbumArtist = "Mara Lindt";
+        Add("Mara Lindt (ft. Low Tide & Anna Quist)", "Lanterns Out", 2, "Undertow").AlbumArtist = "Mara Lindt";
         Add("Slow Harbor", "", 0, "A Song Without an Album").Album = "";
         Add("Winter Coats", "First Snow", 1, "Mittens", file: false);
         Add("Winter Coats", "First Snow", 2, "Scarf", file: false);

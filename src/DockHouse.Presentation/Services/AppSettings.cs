@@ -41,6 +41,8 @@ public sealed class AppSettings
     public bool ShowVisualizer { get; set; } = true;
     /// <summary>The mouse wheel glides instead of jumping (View ▸ Smooth Scrolling). Older settings files don't have it: on.</summary>
     public bool SmoothScrolling { get; set; } = true;
+    /// <summary>Edit ▸ Move Featured Artists to Song Names: done to songs as they are added, in their files too. Off unless asked for.</summary>
+    public bool MoveFeaturedArtists { get; set; }
     /// <summary>What the clickable time in Now Playing shows (see <see cref="NowPlayingDisplay"/>).</summary>
     public NowPlayingTimeMode NowPlayingTime { get; set; } = NowPlayingTimeMode.Remaining;
     /// <summary>What Now Playing's second line shows.</summary>
