@@ -461,6 +461,27 @@ public static class IpodTests
             t.True("unsigned database with two iPods plugged in: no guess", Fake("unsigned", mm).ResolveFirewireGuid([other, right]) is null);
             t.True("unsigned database with one iPod: used unchecked", Fake("unsigned1", mm).ResolveFirewireGuid([right]) is { Check: GuidCheck.Unchecked });
 
+            // A tester's 4th generation iPod (photo), Dec 30 2026: a signature that fits nothing, on a model that never looks at one.
+            static DockHouse.IPod.Models.IpodModelResult Model(string number, int? usb) =>
+                DockHouse.IPod.Models.IpodIdentifier.Identify(new DockHouse.IPod.Models.IpodEvidence(number, null, usb));
+            var photoNumber = DockHouse.IPod.Models.IpodModelCatalog.Models.First(m => m.Generation == DockHouse.IPod.Models.IpodGeneration.Ipod4Photo).ModelNumber;
+            var photoUsb = Enumerable.Range(0x1200, 0x100).First(p => DockHouse.IPod.Models.IpodModelCatalog.UsbCandidates(p)?.Contains(DockHouse.IPod.Models.IpodGeneration.Ipod4Photo) == true);
+            var photo = Model(photoNumber, photoUsb);
+            var never = Fake("never-signed", signed);
+            t.True("a model that never uses signatures: one that doesn't match is ignored",
+                never.ResolveFirewireGuid([other], () => photo) is { Check: GuidCheck.Unchecked, Hex: other });
+            t.True("… but with two iPods plugged in there is still no guess", never.ResolveFirewireGuid([other, "FEDCBA9876543211"], () => photo) is null);
+            t.True("… and its files' GUID comes first, as it does once DockHouse has saved without a signature",
+                Fake("never-signed-sysinfo", signed, "FirewireGuid: 0x" + other).ResolveFirewireGuid(["FEDCBA9876543211"], () => photo) is { Source: "SysInfo", Check: GuidCheck.Unchecked });
+            t.True("… a GUID that does match is still used, without asking for the model",
+                never.ResolveFirewireGuid([other, right], () => throw new InvalidOperationException("asked")) is { Check: GuidCheck.MatchesSignature });
+            t.True("a mismatch still counts on an iPod classic", never.ResolveFirewireGuid([other], () => Model("MC297", 0x1261)) is { Check: GuidCheck.Mismatch });
+            t.True("a mismatch still counts when only files on the iPod name the model (they may be another iPod's)",
+                never.ResolveFirewireGuid([other], () => Model(photoNumber, null)) is { Check: GuidCheck.Mismatch });
+            t.True("a mismatch still counts when the model isn't known or can't be told",
+                never.ResolveFirewireGuid([other], () => DockHouse.IPod.Models.IpodModelResult.Unknown) is { Check: GuidCheck.Mismatch }
+                && never.ResolveFirewireGuid([other], () => throw new FormatException("odd SysInfo")) is { Check: GuidCheck.Mismatch });
+
             var s = Fake("save", signed);
             t.True("save refuses a signed iPod without its GUID",
                 Throws<InvalidOperationException>(() => IpodLibrarySave.Open(s.Root).Save([1u], [], null)));

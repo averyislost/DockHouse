@@ -16,6 +16,9 @@ public sealed record IpodModelResult(IpodModelKind Kind, IpodModel? Model, IRead
 {
     public static IpodModelResult Unknown { get; } = new(IpodModelKind.Unknown, null, [], "");
 
+    /// <summary>The connected iPod itself says so (its own description or its live USB id), not only files on it, which can come from another iPod.</summary>
+    public bool ConfirmedByIpod { get; init; }
+
     /// <summary>Capabilities when they're certain: the model's, or the shared ones of a FamilyOnly set.</summary>
     public IpodCapabilities? Capabilities => Kind switch
     {
@@ -88,12 +91,12 @@ public static class IpodIdentifier
             var sources = claims.Where(c => c.Model.ModelNumber == exact.ModelNumber).Select(c => c.Source).ToList();
             if (liveUsb.Length > 0) sources.Add("USB id");
             if (claims.Any(c => c.Model.ModelNumber != exact.ModelNumber)) sources.Add("the iPod's files disagree (set aside)");
-            return new IpodModelResult(IpodModelKind.Recognised, exact, [], Sources(sources));
+            return new IpodModelResult(IpodModelKind.Recognised, exact, [], Sources(sources)) { ConfirmedByIpod = top == 2 || liveUsb.Length > 0 };
         }
 
         // 5. iOpenPod: USB alone never names an exact model (AMBIGUOUS with a candidate list), even for a one-generation id.
         if (usbCandidates.Count > 0)
-            return new IpodModelResult(IpodModelKind.FamilyOnly, null, usbCandidates, "USB id");
+            return new IpodModelResult(IpodModelKind.FamilyOnly, null, usbCandidates, "USB id") { ConfirmedByIpod = liveUsb.Length > 0 };
         return IpodModelResult.Unknown;
     }
 

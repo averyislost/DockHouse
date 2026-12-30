@@ -29,17 +29,39 @@ public sealed partial class IpodDevice
     /// through SCSI, which needs administrator rights on Windows). Each candidate is checked against the signature
     /// already on the iPod's database, which also picks the right iPod when several are plugged in. An unsigned
     /// database accepts a USB serial only when exactly one iPod is connected. Returns null when no source has one;
-    /// a candidate that doesn't match is returned as <see cref="GuidCheck.Mismatch"/>.
+    /// a candidate that doesn't match is returned as <see cref="GuidCheck.Mismatch"/>, unless this model never looks at
+    /// signatures (see the next overload).
     /// </summary>
-    public IpodGuid? ResolveFirewireGuid() => ResolveFirewireGuid(AppleUsbSerials());
+    public IpodGuid? ResolveFirewireGuid() => ResolveFirewireGuid(AppleUsbSerials(), () => IdentifyModel());
 
-    /// <summary>Same, with the connected iPods' USB serials supplied (tests).</summary>
-    public IpodGuid? ResolveFirewireGuid(IReadOnlyList<string> usbSerials)
+    /// <summary>
+    /// Same, with the connected iPods' USB serials and the model supplied. Models before the iPod classic and nano 3rd generation
+    /// never look at a signature, and DockHouse saves their song lists without one, so one that doesn't match (seen on a
+    /// 4th generation iPod) says nothing: the GUID is then found as for an unsigned database. Only when the iPod itself
+    /// confirms the model: files copied from an older iPod must not make a classic lose its signature. The model is asked for
+    /// only after a mismatch.
+    /// </summary>
+    public IpodGuid? ResolveFirewireGuid(IReadOnlyList<string> usbSerials, Func<Models.IpodModelResult> identifyModel)
+    {
+        var guid = ResolveFirewireGuid(usbSerials);
+        if (guid is not { Check: GuidCheck.Mismatch }) return guid;
+        Models.IpodModelResult model;
+        // Any trouble telling the model leaves the mismatch standing: nothing is written.
+        try { model = identifyModel(); }
+        catch (Exception e) when (e is not OperationCanceledException) { return guid; }
+        return model is { ConfirmedByIpod: true, Capabilities.Checksum: Models.IpodChecksum.None }
+            ? ResolveFirewireGuid(usbSerials, ignoreSignature: true) : guid;
+    }
+
+    /// <summary>By the signature alone, whatever the model (<see cref="IdentifyModel"/> uses this one).</summary>
+    public IpodGuid? ResolveFirewireGuid(IReadOnlyList<string> usbSerials) => ResolveFirewireGuid(usbSerials, ignoreSignature: false);
+
+    private IpodGuid? ResolveFirewireGuid(IReadOnlyList<string> usbSerials, bool ignoreSignature)
     {
         var db = File.ReadAllBytes(DatabasePath);
         // 1 = HASH58; 3 = HASHAB (nano 6th and 7th generation). Others say nothing about the GUID.
         var scheme = db.Length >= 0x32 ? BinaryPrimitives.ReadUInt16LittleEndian(db.AsSpan(0x30)) : 0;
-        var signed = scheme is 1 or 3;
+        var signed = !ignoreSignature && scheme is (1 or 3);
         var deviceDir = Path.Combine(ControlDir, "Device");
         var candidates = new List<(string? Hex, string Source)>
         {

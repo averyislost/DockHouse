@@ -56,7 +56,7 @@ public sealed partial class IpodDevice
     {
         var usbIds = PresentUsbIds();
         IpodGuid? guid;
-        try { guid = ResolveFirewireGuid(); }
+        try { guid = ResolveFirewireGuid(AppleUsbSerials()); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { guid = null; }
         var guidHex = guid?.Check == GuidCheck.Mismatch ? null : guid?.Hex;
         var pid = UsbProductId(usbIds, guidHex);

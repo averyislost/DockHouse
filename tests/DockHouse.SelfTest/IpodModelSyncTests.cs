@@ -15,6 +15,7 @@ public static class IpodModelSyncTests
     public static void Run(Check t, string dir)
     {
         Console.WriteLine("iPod models, whole syncs (fake iPods):");
+        ForeignSignature(t, dir);
         foreach (var generation in Enum.GetValues<IpodGeneration>().Where(IpodModelCatalog.IsSupported))
         {
             string? problem = null;
@@ -22,6 +23,27 @@ public static class IpodModelSyncTests
             catch (Exception e) { problem = e.ToString().ReplaceLineEndings(" "); }
             t.True($"{IpodModelCatalog.ShortName(generation)}: add with covers, edit, remove; nothing is left to do after each sync", problem is null, problem);
         }
+    }
+
+    /// <summary>A 4th generation iPod (photo) whose song list carries a signature made for another id: looked at, then synced, unsigned afterwards.</summary>
+    private static void ForeignSignature(Check t, string dir)
+    {
+        using var r = MakeRig(dir, [], 2, withPlayCounts: false);
+        var number = IpodModelCatalog.Models.First(m => m.Generation == IpodGeneration.Ipod4Photo).ModelNumber;
+        var usb = Enumerable.Range(0x1200, 0x100).First(p => IpodModelCatalog.UsbCandidates(p)?.Contains(IpodGeneration.Ipod4Photo) == true);
+        var model = IpodIdentifier.Identify(new IpodEvidence(number, null, usb));
+        var itunes = Path.Combine(r.Root, "iPod_Control", "iTunes", "iTunesDB");
+        File.WriteAllBytes(itunes, Hash58.Sign(File.ReadAllBytes(itunes), Hash58.ParseGuid("FEDCBA9876543210")));
+        IpodGuid? Resolve(string root) => IpodDevice.TryOpen(root)?.ResolveFirewireGuid([GuidHex], () => model);
+        var runner = new IpodSyncRunner(r.Library, r.Records, r.Tags, Resolve, _ => model, r.BackupRoot);
+        var access = new IpodAccess(r.Records, runner, Resolve, _ => model, _ => null);
+        var look = access.Look(r.Root);
+        t.True("4th generation with another id's signature: the page has nothing against it", look.Identity == Identity && look.IdentityProblem is null, look.IdentityProblem);
+        var input = Input(r, noRecord: true);
+        var result = access.Sync(r.Root, IpodSyncPlanner.Plan(input), input, null, CancellationToken.None, startFresh: false);
+        t.True("4th generation with another id's signature: the sync works and leaves the song list unsigned",
+            result is { Synced: true, Added: 2 } && BitConverter.ToUInt16(File.ReadAllBytes(itunes), 0x30) == 0, result.Message);
+        t.True("4th generation with another id's signature: it is the same iPod afterwards", access.Look(r.Root).Identity == Identity);
     }
 
     private static string? One(string dir, IpodGeneration generation)
