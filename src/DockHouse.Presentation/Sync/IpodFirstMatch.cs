@@ -33,7 +33,7 @@ public static class IpodFirstMatch
         onIpod.UnionWith(match.Linked.Select(m => m.Track.Id));
 
         var selection = start.Clone();
-        (selection.ArtistsLinked, selection.FollowIpod) = (true, true);
+        (selection.ArtistsLinked, selection.AlbumsJoined, selection.FollowIpod) = (true, true, true);
         // The ticks are about music; audiobooks and podcasts have their own check boxes.
         var music = IpodSyncSelection.Music(library);
         selection.SongIds = [.. selection.SongIds.Union(music.Where(t => onIpod.Contains(t.Id)).Select(t => t.Id))];

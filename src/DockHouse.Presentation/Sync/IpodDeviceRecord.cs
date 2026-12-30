@@ -46,7 +46,7 @@ public sealed class IpodDeviceRecord
     public bool LoadedFromBackup { get; set; }
 
     /// <summary>The notes of an iPod that was never synced: its ticks follow what is on it (<see cref="IpodFirstMatch"/>).</summary>
-    public static IpodDeviceRecord ForNewIpod() => new() { Selection = new IpodSelection { ArtistsLinked = true, FollowIpod = true } };
+    public static IpodDeviceRecord ForNewIpod() => new() { Selection = new IpodSelection { ArtistsLinked = true, AlbumsJoined = true, FollowIpod = true } };
 
     /// <summary>A hand-edited or damaged file may say null for a list or the format: read those as the defaults.</summary>
     internal IpodDeviceRecord WithoutNulls()
@@ -83,6 +83,8 @@ public sealed class IpodSelection
     public List<long> SongIds { get; set; } = [];
     /// <summary>False for choices saved before artists and albums were linked: <see cref="IpodSelectionUpgrade"/> converts them once.</summary>
     public bool ArtistsLinked { get; set; }
+    /// <summary>False for choices saved before albums without an album artist were joined: <see cref="IpodSelectionUpgrade"/> converts them once.</summary>
+    public bool AlbumsJoined { get; set; }
     /// <summary>
     /// Nothing was ticked by hand yet since this iPod was first connected: the ticks are worked out from what is on it
     /// (<see cref="IpodFirstMatch"/>), so they aren't saved.
@@ -111,7 +113,7 @@ public sealed class IpodSelection
     public IpodSelection Clone() => new()
     {
         PlaylistIds = [.. PlaylistIds], Artists = [.. Artists], Genres = [.. Genres], AlbumKeys = [.. AlbumKeys],
-        SongIds = [.. SongIds], ArtistsLinked = ArtistsLinked, FollowIpod = FollowIpod, FoundOnIpod = [.. FoundOnIpod],
+        SongIds = [.. SongIds], ArtistsLinked = ArtistsLinked, AlbumsJoined = AlbumsJoined, FollowIpod = FollowIpod, FoundOnIpod = [.. FoundOnIpod],
         SkipAudiobooks = SkipAudiobooks, SkipPodcasts = SkipPodcasts,
     };
 }

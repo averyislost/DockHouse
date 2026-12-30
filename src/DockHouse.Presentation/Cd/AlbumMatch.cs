@@ -1,5 +1,5 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
+using DockHouse.Core.Library;
 using DockHouse.Core.Models;
 using DockHouse.Core.Tags;
 using DockHouse.Presentation.ArtistPhotos;
@@ -39,10 +39,8 @@ public static partial class AlbumMatching
     /// <summary>Lengths of the same recording may differ this much.</summary>
     public const int LengthToleranceMs = 5000;
 
-    [GeneratedRegex(@"\s*[\(\[]?\s*\b(feat|ft|featuring)\b\.?\s.*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Guest();
-
     /// <summary>A name or title without its guest: "Amy (feat. Bob)" → "Amy".</summary>
-    public static string WithoutGuest(string text) => Guest().Replace(text, "") is { Length: > 0 } bare ? bare.Trim() : text.Trim();
+    public static string WithoutGuest(string text) => AlbumGrouping.WithoutGuest(text);
 
     private static string Key(string title) => ArtistNames.Plain(WithoutGuest(title));
 
@@ -60,7 +58,7 @@ public static partial class AlbumMatching
         return order;
     }
 
-    public static string ArtistOf(Track t) => string.IsNullOrWhiteSpace(t.AlbumArtist) && !t.Compilation ? WithoutGuest(t.Artist) : t.EffectiveAlbumArtist.Trim();
+    public static string ArtistOf(Track t) => string.IsNullOrWhiteSpace(t.AlbumArtist) && !t.Compilation && t.SharedAlbumArtist is null ? WithoutGuest(t.Artist) : t.EffectiveAlbumArtist.Trim();
 
     /// <summary>The releases worth fetching, best first, one of each shape: editions with the same discs number their songs alike.</summary>
     internal static List<AlbumHit> Rank(AlbumAsk ask, IEnumerable<AlbumHit> hits)

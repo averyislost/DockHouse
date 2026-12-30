@@ -43,6 +43,7 @@ public sealed class MusicLibrary : IDisposable
     private LibraryData _data;
     private readonly Dictionary<long, Track> _byId = new();
     private readonly Dictionary<string, Track> _byPath = new(StringComparer.OrdinalIgnoreCase);
+    private AlbumGrouping _albums = new();
     private Track[]? _snapshot;
     private bool _dirty;
     private bool _disposed;
@@ -154,7 +155,11 @@ public sealed class MusicLibrary : IDisposable
                     addedIds.Add(s.Id);
                 }
             }
-            if (addedIds.Count + updatedIds.Count > 0) MarkChanged();
+            if (addedIds.Count + updatedIds.Count > 0)
+            {
+                _albums.Changed(addedIds.Concat(updatedIds).Select(id => _byId[id]));
+                MarkChanged();
+            }
         }
         if (addedIds.Count > 0) Raise(LibraryChangeKind.TracksAdded, addedIds);
         if (updatedIds.Count > 0) Raise(LibraryChangeKind.TracksUpdated, updatedIds);
@@ -164,6 +169,7 @@ public sealed class MusicLibrary : IDisposable
     public int Remove(IEnumerable<long> ids)
     {
         var removed = new HashSet<long>();
+        var gone = new List<Track>();
         lock (_lock)
         {
             foreach (var id in ids)
@@ -171,8 +177,10 @@ public sealed class MusicLibrary : IDisposable
                 if (!_byId.Remove(id, out var t)) continue;
                 _byPath.Remove(t.Path);
                 removed.Add(id);
+                gone.Add(t);
             }
             if (removed.Count == 0) return 0;
+            _albums.Removed(gone);
             _data.Tracks.RemoveAll(t => removed.Contains(t.Id));
             foreach (var p in _data.Playlists) p.TrackIds.RemoveAll(removed.Contains);
             MarkChanged();
@@ -195,6 +203,7 @@ public sealed class MusicLibrary : IDisposable
                 touched.Add(id);
             }
             if (touched.Count == 0) return;
+            if (kind != LibraryChangeKind.StatsUpdated) _albums.Changed(touched.Select(id => _byId[id]));
             MarkChanged(statsOnly: kind == LibraryChangeKind.StatsUpdated);
         }
         Raise(kind, touched);
@@ -462,6 +471,8 @@ public sealed class MusicLibrary : IDisposable
             _byId[t.Id] = t;
             _byPath[t.Path] = t;
         }
+        _albums = new AlbumGrouping();
+        _albums.Changed(_data.Tracks);
         _snapshot = null;
     }
 

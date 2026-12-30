@@ -83,7 +83,7 @@ public static partial class LibraryQuery
         {
             Title = SortKey(t.SortTitle, t.DisplayTitle),
             Artist = SortKey(t.SortArtist, t.Artist),
-            AlbumArtist = SortKey(Clean(t.SortAlbumArtist).Length > 0 ? t.SortAlbumArtist : (string.IsNullOrWhiteSpace(t.AlbumArtist) && !t.Compilation ? t.SortArtist : ""), t.EffectiveAlbumArtist),
+            AlbumArtist = SortKey(Clean(t.SortAlbumArtist).Length > 0 ? t.SortAlbumArtist : (string.IsNullOrWhiteSpace(t.AlbumArtist) && !t.Compilation && t.SharedAlbumArtist is null ? t.SortArtist : ""), t.EffectiveAlbumArtist),
             Album = SortKey(t.SortAlbum, t.Album),
         };
         t.SortCache = k;

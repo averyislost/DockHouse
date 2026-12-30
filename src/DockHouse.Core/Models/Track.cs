@@ -144,12 +144,50 @@ public sealed class Track
     [JsonIgnore]
     public int Stars => (Rating + 10) / 20;
 
-    /// <summary>Album artist if set, otherwise "Various Artists" for compilations, otherwise the track artist.</summary>
+    public const string VariousArtists = "Various Artists";
+
+    private string? _sharedAlbumArtist;
+
+    /// <summary>The album artist worked out for an album whose files name none though its songs have different artists; null for any
+    /// other song. Set by <see cref="Library.AlbumGrouping"/>; never saved or written to the file.</summary>
+    [JsonIgnore]
+    public string? SharedAlbumArtist
+    {
+        get => _sharedAlbumArtist;
+        internal set
+        {
+            if (_sharedAlbumArtist == value) return;
+            _sharedAlbumArtist = value;
+            SortCache = null;
+        }
+    }
+
+    /// <summary>Album artist if set, otherwise "Various Artists" for compilations, otherwise the one worked out for its album,
+    /// otherwise the track artist.</summary>
     [JsonIgnore]
     public string EffectiveAlbumArtist =>
         !string.IsNullOrWhiteSpace(AlbumArtist) ? AlbumArtist
-        : Compilation ? "Various Artists"
-        : Artist;
+        : Compilation ? VariousArtists
+        : SharedAlbumArtist ?? Artist;
+
+    /// <summary>The compilation mark for an album whose files don't agree on it (the iPod would split it); null when they do.
+    /// Set by <see cref="Library.AlbumGrouping"/>, never saved.</summary>
+    [JsonIgnore]
+    public bool? SharedCompilation { get; internal set; }
+
+    /// <summary>For an album marked as a compilation that names no album artist though all of it is by one artist (a mixtape): the album
+    /// artist the iPod gets in place of "Various Artists". Empty = none, so the iPod keeps its own; null for any other song.
+    /// Set by <see cref="Library.AlbumGrouping"/>, never saved.</summary>
+    [JsonIgnore]
+    public string? OneArtist { get; internal set; }
+
+    /// <summary>Under "Various Artists" though the file names no album artist: marked as a compilation, or worked out to be on one.</summary>
+    [JsonIgnore]
+    public bool IsUnderVariousArtists => string.IsNullOrWhiteSpace(AlbumArtist) && (Compilation || SharedAlbumArtist == VariousArtists);
+
+    /// <summary>The compilation mark the iPod gets.</summary>
+    [JsonIgnore]
+    public bool IsOnCompilation => SharedCompilation ?? (Compilation || IsUnderVariousArtists);
 
     [JsonIgnore]
     public string DisplayTitle => !string.IsNullOrWhiteSpace(Title) ? Title : System.IO.Path.GetFileNameWithoutExtension(Path);
@@ -160,7 +198,15 @@ public sealed class Track
 
     /// <summary>Groups tracks into albums: same (effective) album artist + same album name.</summary>
     [JsonIgnore]
-    public string AlbumKey => (EffectiveAlbumArtist.Trim() + "\u001f" + AlbumOrBook.Trim()).ToLowerInvariant();
+    public string AlbumKey => KeyFor(EffectiveAlbumArtist);
+
+    /// <summary>The artist and key this song's album had before such albums were joined (Dec 2026); choices saved then still use them.</summary>
+    [JsonIgnore]
+    public string UnjoinedAlbumArtist => SharedAlbumArtist is null ? EffectiveAlbumArtist : Artist;
+    [JsonIgnore]
+    public string UnjoinedAlbumKey => SharedAlbumArtist is null ? AlbumKey : KeyFor(Artist);
+
+    private string KeyFor(string albumArtist) => (albumArtist.Trim() + "\u001f" + AlbumOrBook.Trim()).ToLowerInvariant();
 
     private string? _searchText;
 

@@ -91,7 +91,7 @@ public static partial class IpodSyncPlanner
         Text("title", t.DisplayTitle, p.Title);
         Text("artist", t.Artist, p.Artist);
         Text("album", t.Album, p.Album);
-        KeptText("album artist", t.AlbumArtist, p.AlbumArtist);
+        KeptText("album artist", IpodSongFacts.IpodAlbumArtist(t), p.AlbumArtist);
         Text("genre", IpodSongFacts.IpodGenre(t.Genre), p.Genre);
         Text("composer", t.Composer, p.Composer);
         KeptText("sort title", t.SortTitle, S(MhodType.SortTitle));
@@ -105,7 +105,7 @@ public static partial class IpodSyncPlanner
         Number("disc count", U(t.DiscCount), p.TotalDiscs);
         var kind = IpodTrackMapper.KindOf(t);
         if (kind != p.Kind) diffs.Add(("media kind", kind.ToString(), p.Kind.ToString()));
-        if (t.Compilation != p.Compilation) diffs.Add(("compilation", t.Compilation.ToString(), p.Compilation.ToString()));
+        if (t.IsOnCompilation != p.Compilation) diffs.Add(("compilation", t.IsOnCompilation.ToString(), p.Compilation.ToString()));
         return diffs;
     }
 

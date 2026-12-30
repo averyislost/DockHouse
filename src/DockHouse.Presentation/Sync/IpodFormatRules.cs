@@ -50,7 +50,7 @@ public sealed class IpodFormatRules
     {
         IpodFormatChoice? best = null;
         if (_byTrack.TryGetValue(t.Id, out var byPlaylist)) best = byPlaylist;
-        if (_byAlbum.Count > 0 && _byAlbum.TryGetValue(t.AlbumKey, out var byAlbum))
+        if (_byAlbum.Count > 0 && (_byAlbum.TryGetValue(t.AlbumKey, out var byAlbum) || _byAlbum.TryGetValue(t.UnjoinedAlbumKey, out byAlbum)))
             best = best is { } b ? IpodFormatChoices.Best(b, byAlbum) : byAlbum;
         return best ?? Main;
     }

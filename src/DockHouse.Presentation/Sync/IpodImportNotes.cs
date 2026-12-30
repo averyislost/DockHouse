@@ -21,7 +21,7 @@ public sealed record IpodImportNotes(IReadOnlyList<IpodSongLink> Songs, IReadOnl
         record.Playlists.AddRange(Playlists);
         record.KeptOffPlaylists = [.. record.KeptOffPlaylists.Union(KeptOff)];
         // Nothing of the person's own is ticked yet: say so plainly, as a ticked playlist would look like a choice.
-        if (IpodFirstMatch.Applies(record)) (record.Selection.ArtistsLinked, record.Selection.FollowIpod) = (true, true);
+        if (IpodFirstMatch.Applies(record)) (record.Selection.ArtistsLinked, record.Selection.AlbumsJoined, record.Selection.FollowIpod) = (true, true, true);
         Tick(record.Selection);
     }
 

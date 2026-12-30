@@ -40,10 +40,10 @@ public static class IpodSongFacts
     {
         var fields = new[]
         {
-            t.DisplayTitle, t.Artist, t.Album, t.AlbumArtist, IpodGenre(t.Genre), t.Composer,
+            t.DisplayTitle, t.Artist, t.Album, IpodAlbumArtist(t), IpodGenre(t.Genre), t.Composer,
             t.SortTitle, t.SortArtist, t.SortAlbum, t.SortAlbumArtist,
             Num(t.Year), Num(t.TrackNumber), Num(t.TrackCount), Num(t.DiscNumber), Num(t.DiscCount),
-            t.Compilation ? "1" : "0",
+            t.IsOnCompilation ? "1" : "0",
             t.SoundCheckDb?.ToString("R", CultureInfo.InvariantCulture) ?? "",
         };
         if (!t.IsMusic) fields = [.. fields, t.Kind.ToString()];   // only then, so music sent by older versions keeps its hash
@@ -70,7 +70,7 @@ public static class IpodSongFacts
             Title = t.DisplayTitle,
             Artist = t.Artist,
             Album = t.Album,
-            AlbumArtist = KeepIpodIfBlank(t.AlbumArtist),
+            AlbumArtist = KeepIpodIfBlank(IpodAlbumArtist(t)),
             Genre = IpodGenre(t.Genre),
             Composer = t.Composer,
             SortTitle = KeepIpodIfBlank(t.SortTitle),
@@ -82,13 +82,21 @@ public static class IpodSongFacts
             TotalTracks = U(t.TrackCount),
             DiscNumber = U(t.DiscNumber),
             TotalDiscs = U(t.DiscCount),
-            Compilation = t.Compilation,
+            Compilation = t.IsOnCompilation,
             NormalizationGainDb = t.SoundCheckDb,
             ClearNormalization = t.SoundCheckDb is null,
             Kind = IpodTrackMapper.KindOf(t),
             Show = t.Kind == MediaKind.Podcast ? t.Album : null,
         };
     }
+
+    /// <summary>
+    /// The album artist the iPod gets. It groups an album's songs by this or else by each song's own artist, compilations too, so a
+    /// song whose album is by various artists, or was joined under one (<see cref="Track.SharedAlbumArtist"/>), always names one. A marked
+    /// album all by one artist doesn't become "Various Artists" (<see cref="Track.OneArtist"/>).
+    /// </summary>
+    public static string IpodAlbumArtist(Track t) =>
+        string.IsNullOrWhiteSpace(t.AlbumArtist) && t.IsMusic && (t.Compilation || t.SharedAlbumArtist is not null) ? t.OneArtist ?? t.EffectiveAlbumArtist : t.AlbumArtist;
 
     /// <summary>Null ("leave the iPod's value as it is") when the library's tag is blank.</summary>
     public static string? KeepIpodIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;

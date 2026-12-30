@@ -124,6 +124,8 @@ public static class IpodTests
         IpodMatcherTests.Run(t);
         IpodSyncSelectionTests.Run(t);
         IpodSelectionTreeTests.Run(t);
+        AlbumGroupingTests.Run(t, dir);
+        AlbumGroupingCasesTests.Run(t, dir);
         PlaysAndRatingsTests.Run(t);
         IpodSyncPlannerTests.Run(t, dir);
         IpodPlannerRelinkTests.Run(t, dir);

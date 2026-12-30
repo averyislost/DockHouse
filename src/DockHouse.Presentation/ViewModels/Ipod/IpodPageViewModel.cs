@@ -65,9 +65,9 @@ public sealed partial class IpodPageViewModel : ObservableObject, IDisposable
 
     // The person's choices (UI thread only; the selection is replaced, never changed in place).
     private IpodSyncMode _mode = IpodSyncMode.EntireLibrary;
-    private IpodSelection _selection = new() { ArtistsLinked = true };
+    private IpodSelection _selection = new() { ArtistsLinked = true, AlbumsJoined = true };
     /// <summary>While the ticks follow the iPod (<see cref="IpodSelection.FollowIpod"/>): what is ticked besides, which is all that is saved.</summary>
-    private IpodSelection _followStart = new() { ArtistsLinked = true, FollowIpod = true };
+    private IpodSelection _followStart = new() { ArtistsLinked = true, AlbumsJoined = true, FollowIpod = true };
     /// <summary>What the first look at this iPod found; null once there are choices of the person's own.</summary>
     private IpodFirstMatchResult? _first;
     private bool _ejectWhenDone;
@@ -294,7 +294,7 @@ public sealed partial class IpodPageViewModel : ObservableObject, IDisposable
             if (selection.FollowIpod)
             {
                 _followStart = _record?.Selection.Clone() ?? new IpodSelection();
-                (_followStart.ArtistsLinked, _followStart.FollowIpod) = (true, true);
+                (_followStart.ArtistsLinked, _followStart.AlbumsJoined, _followStart.FollowIpod) = (true, true, true);
             }
             SetChoices(_record?.Mode ?? IpodSyncMode.EntireLibrary, selection, _record?.EjectWhenDone ?? false);
             SetFormatChoices(IpodFormatSettings.From(_record));

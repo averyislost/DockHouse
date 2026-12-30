@@ -20,7 +20,7 @@ public static class NameChange
             var old = t.EffectiveAlbumArtist.Trim();
             var edit = new TagEdit();
             // Without an album artist the song's artist decides; a compilation without one is under "Various Artists".
-            var byAlbumArtist = !string.IsNullOrWhiteSpace(t.AlbumArtist) || t.Compilation;
+            var byAlbumArtist = !string.IsNullOrWhiteSpace(t.AlbumArtist) || t.IsUnderVariousArtists;
             if (byAlbumArtist && t.AlbumArtist.Trim() != newName) (edit.AlbumArtist, edit.SortAlbumArtist) = (newName, "");
             if (InCredit(t.Artist, old, newName) is { } credit && credit != t.Artist) (edit.Artist, edit.SortArtist) = (credit, "");
             if (!edit.IsEmpty) edits[t.Id] = edit;
