@@ -3,7 +3,7 @@
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.7.3</Version>
+    <Version>0.7.4</Version>
     <Company>DockHouse</Company>
     <Product>DockHouse</Product>
     <!-- What people get must not hold this PC's folder names (they have the person's Windows user name in them). -->
