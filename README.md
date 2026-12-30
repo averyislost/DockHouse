@@ -13,7 +13,7 @@ Your music library, your CDs, and your iPod, all in one place. DockHouse is a fr
 - **Playback**: gapless or crossfade, Up Next, shuffle and repeat, volume levelling, a 10-band equalizer, a sleep timer, a mini player and a full-screen nautical-inspired porthole visualizer. Works with media keys and Windows' own media controls.
 - **Playlists**: standard, and smart playlists with your own rules. You can also describe a playlist in plain text ("an hour of jazz and folk, 4 stars or more") and DockHouse makes the rules. Works best if your library has "Genre" filled out in song details. 
 - **Get Info**: edit the details and cover of one song or hundreds at once, with undo capability.
-- **Library Checkup** finds missing covers, gaps in albums and duplicates for bulk editing, and can look up missing details and covers on MusicBrainz for you to review. Eases large library cleanup. 
+- **Library Checkup** finds missing covers, gaps in albums and duplicates for bulk editing, and can look up missing details and covers on MusicBrainz for you to review. It can also move featured artists into song names, so your artist lists stay tidy. Eases large library cleanup. 
 - **CDs**: play or import CDs as FLAC, ALAC, AAC or MP3. Names and covers are looked up, and songs are checked against the CUETools Database for accuracy. 
 - **iPod**: sync your whole library or only what you choose, with a preview before anything changes. Play counts and ratings sync back and forth, songs the iPod can't play are converted, and music can be copied back to the PC.
 - **Podcasts and audiobooks**, have their own section in the application. Podcasts have a browser feature with search functionality. Both are capable of syncing with iPods. 
