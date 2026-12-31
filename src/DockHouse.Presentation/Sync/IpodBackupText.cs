@@ -10,9 +10,9 @@ namespace DockHouse.Presentation.Sync;
 public static class IpodBackupText
 {
     public const string About = "DockHouse makes a backup before every sync. It holds the iPod's song list, playlists and covers, not the audio files.";
-    public const string Rule = "Backups marked Keep aren't counted and stay. Each iPod's backups are counted apart.";
+    public const string Rule = "Backups marked Keep aren't counted and stay. Each iPod's backups show on its own page and are counted apart.";
     public const string NotThisIpod = "This backup isn't known to be from this iPod.";
-    public const string Unknown = "From an unknown iPod", Other = "From another iPod";
+    public const string Unknown = "From an unknown iPod";
     public const string ChooseOne = "Choose a backup in the list first.";
     public const string CleanUpTitle = "Delete Old iPod Backups";
 

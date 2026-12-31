@@ -146,17 +146,18 @@ public sealed class IpodBackupsViewModel : ObservableObject
     {
         var chosen = Selected.Select(r => r.Info.Folder).ToHashSet(StringComparer.OrdinalIgnoreCase);
         Rows.Clear();
-        // This iPod's first, then another iPod's, then the unknown ones; each newest first.
-        int Group(IpodBackupInfo b) => IIpodBackups.IsOf(b, identity) ? 0 : b.Label.Owner is not null ? 1 : 2;
-        var last = 0;
-        foreach (var b in all.OrderBy(Group))
+        // This iPod's first, then the unknown ones (no iPod's page would show them otherwise); each newest first.
+        // Another iPod's are left out: they show on its own page.
+        bool IsMine(IpodBackupInfo b) => IIpodBackups.IsOf(b, identity);
+        var shown = all.Where(b => IsMine(b) || b.Label.Owner is null).OrderByDescending(IsMine).ToList();
+        var wasMine = true;
+        foreach (var b in shown)
         {
-            var group = Group(b);
-            Rows.Add(new IpodBackupRowViewModel(this, b, group == 0, group == last ? null : group == 1 ? IpodBackupText.Other : IpodBackupText.Unknown)
-            { IsSelected = chosen.Contains(b.Folder) });
-            last = group;
+            var isMine = IsMine(b);
+            Rows.Add(new IpodBackupRowViewModel(this, b, isMine, wasMine && !isMine ? IpodBackupText.Unknown : null) { IsSelected = chosen.Contains(b.Folder) });
+            wasMine = isMine;
         }
-        TotalText = IpodBackupText.Total(all);
+        TotalText = IpodBackupText.Total(shown);
         IsReady = true;
         SelectionChanged();
     }

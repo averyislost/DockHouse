@@ -403,6 +403,8 @@ public static class IpodBackupsTests
         var unknown = Make(r, new(2026, 12, 5, 10, 0, 0), label: false);
         var list = IpodSongList.PathOn(unknown);
         File.WriteAllBytes(list, ITunesDbDocument.Load(File.ReadAllBytes(list)).Write(new byte[8]));
+        var others = Make(r, new(2026, 10, 1, 10, 0, 0), label: false);
+        IpodBackupStore.LabelNew(others, "someone else", null, IpodBackupReason.Sync);
         var ui = new FakeUi();
         var settings = new Presentation.Services.AppSettings();
         using var page = new IpodPageViewModel(r.Root, r.Library, TestAccess.For(r, r.Runner, [], backups: TestAccess.Backups(r)), ui,
@@ -415,6 +417,7 @@ public static class IpodBackupsTests
         t.True("tab: only its own buttons", !page.ShowsSync && !page.ShowsContents && page.ShowsBackupsButtons && !page.ShowsSyncButton && !page.ShowsContentsButtons);
         t.True("tab: this iPod's first, the unknown one under a heading", tab.Rows.Select(x => x.Heading).SequenceEqual([null, null, IpodBackupText.Unknown]) && tab.TotalText.StartsWith("3 backups"),
             string.Join("|", tab.Rows.Select(x => x.DateText + x.Heading)));
+        t.True("tab: another iPod's backup isn't shown or counted, and stays on the PC", tab.Rows.All(x => x.Info.Folder != others) && tab.TotalText.StartsWith("3 backups") && Directory.Exists(others), tab.TotalText);
         t.True("restore: off without a choice", !tab.RestoreCommand.CanExecute(null) && tab.RestoreOffReason == IpodBackupText.ChooseOne);
         tab.Rows[2].IsSelected = true;
         t.True("restore: off for an unknown iPod's; deleting is allowed", tab.RestoreOffReason == IpodBackupText.NotThisIpod && tab.DeleteCommand.CanExecute(null));
