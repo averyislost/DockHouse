@@ -102,13 +102,13 @@ public static partial class IpodSyncPlanner
             if (a != b) diffs.Add((field, a.ToString(), b.ToString()));
         }
         Text("title", t.DisplayTitle, p.Title);
-        Text("artist", t.Artist, p.Artist);
+        Text("artist", IpodSongFacts.IpodArtist(t), p.Artist);
         Text("album", t.Album, p.Album);
         KeptText("album artist", IpodSongFacts.IpodAlbumArtist(t), p.AlbumArtist);
         Text("genre", IpodSongFacts.IpodGenre(t.Genre), p.Genre);
         Text("composer", t.Composer, p.Composer);
         KeptText("sort title", t.SortTitle, S(MhodType.SortTitle));
-        KeptText("sort artist", t.SortArtist, S(MhodType.SortArtist));
+        KeptText("sort artist", IpodSongFacts.IpodSortArtist(t), S(MhodType.SortArtist));
         KeptText("sort album", t.SortAlbum, S(MhodType.SortAlbum));
         KeptText("sort album artist", t.SortAlbumArtist, S(MhodType.SortAlbumArtist));
         Number("year", U(t.Year), p.Year);
@@ -309,7 +309,7 @@ public static partial class IpodSyncPlanner
 
         /// <summary>Whether the matcher would pair these (same folded title, artist, album; length within 2 seconds).</summary>
         private static bool SameSong(IpodTrack song, Track t) =>
-            IpodSongFacts.MatchKey(song) == IpodSongFacts.MatchKey(t)
+            IpodSongFacts.MatchKey(song) is var key && (key == IpodSongFacts.MatchKey(t) || key == IpodSongFacts.SentKey(t))
             && Math.Abs(t.DurationMs - (long)song.LengthMs) <= IpodMatcher.LengthToleranceMs;
 
         private static (long, DateTime, string) FileIdentity(Track t) => (t.FileSize, t.FileModifiedUtc, IpodSongFacts.AudioKey(t));

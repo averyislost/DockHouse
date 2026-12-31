@@ -160,7 +160,7 @@ public static class AlbumGroupingTests
 
             Track Of(string album) => library.Snapshot().First(s => s.Album == album);
             t.True("iPod: a soundtrack goes as a compilation by Various Artists", songs.Single(s => s.Title == "Movie 1") is { Compilation: true, AlbumArtist: "Various Artists", Artist: "Artist 1" });
-            t.True("iPod: a mixtape goes under its main artist, not as a compilation", songs.Single(s => s.Title == "Tape 1") is { Compilation: false, AlbumArtist: "Ann", Artist: "Ann feat. Bob" });
+            t.True("iPod: a mixtape goes under its main artist, not as a compilation", songs.Single(s => s.Title == "Tape 1") is { Compilation: false, AlbumArtist: "Ann", Artist: "Ann" });
             t.True("iPod: an ordinary album goes as it did", songs.Single(s => s.Title == "Plain 1") is { Compilation: false, AlbumArtist: "" });
             t.True("iPod: a song already there gets the same", IpodSongFacts.ToUpdate(Of("Movie"), 1) is { Compilation: true, AlbumArtist: "Various Artists" }
                 && IpodSongFacts.ToUpdate(Of("Plain"), 1) is { Compilation: false, AlbumArtist: null });

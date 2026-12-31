@@ -29,6 +29,11 @@ public static class IpodSongFacts
     /// <summary>The match key of a song on the iPod.</summary>
     public static string MatchKey(IpodTrack t) => MatchKey(t.Title, t.Artist, t.Album);
 
+    /// <summary>
+    /// The match key of the song as DockHouse sends it, under its album artist alone (<see cref="IpodArtist"/>). Null = it is sent under its own artist.
+    /// </summary>
+    internal static string? SentKey(Track t) => IpodArtist(t) is var artist && artist != t.Artist ? MatchKey(t.DisplayTitle, artist, t.Album) : null;
+
     internal static string Fold(string? s)
     {
         if (string.IsNullOrEmpty(s)) return "";
@@ -44,8 +49,8 @@ public static class IpodSongFacts
     {
         var fields = new[]
         {
-            t.DisplayTitle, t.Artist, t.Album, IpodAlbumArtist(t), IpodGenre(t.Genre), t.Composer,
-            t.SortTitle, t.SortArtist, t.SortAlbum, t.SortAlbumArtist,
+            t.DisplayTitle, IpodArtist(t), t.Album, IpodAlbumArtist(t), IpodGenre(t.Genre), t.Composer,
+            t.SortTitle, IpodSortArtist(t), t.SortAlbum, t.SortAlbumArtist,
             Num(t.Year), Num(t.TrackNumber), Num(t.TrackCount), Num(t.DiscNumber), Num(t.DiscCount),
             t.IsOnCompilation ? "1" : "0",
             t.SoundCheckDb?.ToString("R", CultureInfo.InvariantCulture) ?? "",
@@ -72,13 +77,13 @@ public static class IpodSongFacts
         return new IpodTrackUpdate(trackId)
         {
             Title = t.DisplayTitle,
-            Artist = t.Artist,
+            Artist = IpodArtist(t),
             Album = t.Album,
             AlbumArtist = KeepIpodIfBlank(IpodAlbumArtist(t)),
             Genre = IpodGenre(t.Genre),
             Composer = t.Composer,
             SortTitle = KeepIpodIfBlank(t.SortTitle),
-            SortArtist = KeepIpodIfBlank(t.SortArtist),
+            SortArtist = KeepIpodIfBlank(IpodSortArtist(t)),
             SortAlbum = KeepIpodIfBlank(t.SortAlbum),
             SortAlbumArtist = KeepIpodIfBlank(t.SortAlbumArtist),
             Year = U(t.Year),
@@ -93,6 +98,17 @@ public static class IpodSongFacts
             Show = t.Kind == MediaKind.Podcast ? t.Album : null,
         };
     }
+
+    /// <summary>
+    /// The artist the iPod gets. Its Artists menu goes by this alone, so "Drake; Future" would be an artist of its own beside "Drake": on
+    /// Drake's album the song goes under Drake (averyislost, Dec 31 2026). The library and the music files keep the full name.
+    /// </summary>
+    public static string IpodArtist(Track t) => t.IsMusic ? FeaturedArtists.UnderAlbumArtist(t.Artist, IpodAlbumArtist(t)) : t.Artist;
+
+    /// <summary>The sort tag that goes with <see cref="IpodArtist"/>: one for "Drake; Future" would keep the song apart.</summary>
+    public static string IpodSortArtist(Track t) =>
+        string.IsNullOrWhiteSpace(t.SortArtist) || IpodArtist(t) is var artist && artist == t.Artist ? t.SortArtist
+        : string.IsNullOrWhiteSpace(t.SortAlbumArtist) ? IpodArtist(t) : t.SortAlbumArtist;
 
     /// <summary>
     /// The album artist the iPod gets. It groups an album's songs by this or else by each song's own artist, compilations too, so a

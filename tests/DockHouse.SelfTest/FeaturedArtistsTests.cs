@@ -24,6 +24,7 @@ public static class FeaturedArtistsTests
         InTheApp(t);
         RealFile(t);
         OnTheIpod(t, dir);
+        UnderAlbumArtist(t, dir);
         Page(t, dir).GetAwaiter().GetResult();
     }
 
@@ -196,6 +197,50 @@ public static class FeaturedArtistsTests
     {
         try { Directory.Delete(folder, recursive: true); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* temp; the OS cleans it */ }
+    }
+
+    /// <summary>"Drake; Future" on Drake's album goes under Drake on the iPod, whose Artists menu would list it apart (averyislost, Dec 31 2026).</summary>
+    private static void UnderAlbumArtist(Check t, string dir)
+    {
+        foreach (var (artist, album, expected) in new[]
+        {
+            ("Drake; Future", "Drake", "Drake"), ("Drake, Future", "Drake", "Drake"), ("Drake & Future", "Drake", "Drake"), ("Drake/Future", "Drake", "Drake"),
+            ("Drake feat. Future", "Drake", "Drake"), ("Drake (feat. Future)", "Drake", "Drake"), ("Drake x Future", "Drake", "Drake"), ("Future; Drake", "Drake", "Drake"),
+            ("Future ft. Drake", "Drake", "Drake"), ("21 Savage; Drake; Future", "Drake", "Drake"), ("DRAKE; Future", "Drake", "Drake"),
+            ("Tyler, The Creator; Frank Ocean", "Tyler, The Creator", "Tyler, The Creator"), ("Drake; 21 Savage; Travis Scott", "Drake; 21 Savage", "Drake; 21 Savage"),
+            ("Drake", "Drake", "Drake"), ("drake", "Drake", "drake"), ("Future", "Drake", "Future"), ("Drake; Future", "", "Drake; Future"), ("Drake; Future", "Various Artists", "Drake; Future"),
+            ("Drakeo; Future", "Drake", "Drakeo; Future"), ("Nick Drake", "Drake", "Nick Drake"), ("Drake Bell", "Drake", "Drake Bell"), ("Little Feat", "Little", "Little Feat"),
+            ("Simon & Garfunkel", "Simon & Garfunkel", "Simon & Garfunkel"), ("Malcolm X", "Malcolm", "Malcolm X"), ("", "Drake", ""),
+        })
+            t.Equal($"under the album artist: \"{artist}\" on an album by \"{album}\"", expected, FeaturedArtists.UnderAlbumArtist(artist, album));
+
+        using var r = MakeRig(dir, [1, 2], 2, withPlayCounts: false);
+        var song = r.Songs[200];
+        r.Library.Update([song.Id], x => (x.Title, x.Artist, x.AlbumArtist, x.Album, x.SortArtist) = ("Two", "Ann; Bob", "Ann", "Hers", "Ann; Bob"));
+        var files = TreeHash(r.Scenario.Folder);
+        var input = Input(r, noRecord: true);
+        var plan = IpodSyncPlanner.Plan(input);
+        t.True("under the album artist: synced", r.Runner.Run(r.Root, plan, input).Synced);
+        var sent = IpodSnapshot.Read(r.Root).Database.Tracks.Single(x => x.Album == "Hers");
+        t.Equal("under the album artist: what the iPod got, sort tag too", "Two / Ann / Ann / Ann", $"{sent.Title} / {sent.Artist} / {sent.AlbumArtist} / {sent.Strings.GetValueOrDefault(MhodType.SortArtist)}");
+        t.True("under the album artist: the library and files keep the name", r.Library.Get(song.Id)!.Artist == "Ann; Bob" && TreeHash(r.Scenario.Folder) == files);
+        plan = IpodSyncPlanner.Plan(Input(r));
+        t.True("under the album artist: synced again, nothing to do", plan is { Add.Count: 0, Update.Count: 0, Remove.Count: 0 });
+        plan = IpodSyncPlanner.Plan(Input(r, noRecord: true));
+        t.True("under the album artist: known again without the notes, and nothing to change", plan is { Add.Count: 0, Update.Count: 0 }, $"{plan.Add.Count} {plan.Update.Count}");
+
+        IpodTrack OnIpod(string artist, ulong id) => new()
+        {
+            Strings = new Dictionary<int, string> { [MhodType.Title] = "Two", [MhodType.Artist] = artist, [MhodType.Album] = "Hers" },
+            LengthMs = (uint)song.DurationMs, DbTrackId = id,
+        };
+        // As an earlier version sent it: put right by one update.
+        var had = OnIpod("Ann; Bob", 77);
+        var now = OnIpod("Ann", 78);
+        var library = new[] { r.Library.Get(song.Id)! };
+        t.True("under the album artist: the older form matches and differs", IpodMatcher.Match(library, [had]).Linked.Count == 1
+            && IpodSyncPlanner.DifferencesOnIpod(library[0], had).Any(d => d is ("artist", "Ann", "Ann; Bob")));
+        t.True("under the album artist: with both forms there, the library's own name wins", IpodMatcher.Match(library, [now, had]) is { Linked: [{ Ipod.DbTrackId: 77 }], NotInLibrary.Count: 1, Ambiguous.Count: 0 });
     }
 
     private static void OnTheIpod(Check t, string dir)

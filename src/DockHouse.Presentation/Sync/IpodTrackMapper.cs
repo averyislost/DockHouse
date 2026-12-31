@@ -53,13 +53,13 @@ public static class IpodTrackMapper
         var song = new NewIpodTrack
         {
             Title = t.DisplayTitle,
-            Artist = t.Artist,
+            Artist = IpodSongFacts.IpodArtist(t),
             Album = t.Album,
             AlbumArtist = IpodSongFacts.IpodAlbumArtist(t),
             Genre = IpodSongFacts.IpodGenre(t.Genre),
             Composer = t.Composer,
             SortTitle = t.SortTitle,
-            SortArtist = t.SortArtist,
+            SortArtist = IpodSongFacts.IpodSortArtist(t),
             SortAlbum = t.SortAlbum,
             SortAlbumArtist = t.SortAlbumArtist,
             Location = "",   // chosen by IpodLibrarySave

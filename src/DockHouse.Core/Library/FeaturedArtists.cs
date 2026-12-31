@@ -19,6 +19,29 @@ public static partial class FeaturedArtists
     [GeneratedRegex(@"\s*[,;&+/]\s*|\s+(?:and|with|x)\s+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Between();
 
+    /// <summary>What may stand after the album artist's name in a list of artists, and before it.</summary>
+    [GeneratedRegex(@"^(?:\s*[,;&+/]|\s+(?:and|with|x|vs\.?)\s|\s*[\s\(\[](?:feat|ft|featuring)[\s\.])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex OthersFollow();
+
+    [GeneratedRegex(@"(?:[,;&+/]\s*|\s(?:and|with|x|vs\.?|featuring)\s+|[\s\(\[](?:feat|ft)(?:\.\s*|\s+))$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex OthersBefore();
+
+    /// <summary>
+    /// The artist to list a song under: the album artist when <paramref name="artist"/> names them together with others ("Drake; Future" on
+    /// an album by Drake), else the artist as it is. Someone else's song on the album keeps its own artist.
+    /// </summary>
+    public static string UnderAlbumArtist(string artist, string albumArtist)
+    {
+        var album = albumArtist.Trim();
+        if (album.Length == 0 || artist.Trim().Length <= album.Length) return artist;
+        for (var i = artist.IndexOf(album, StringComparison.OrdinalIgnoreCase); i >= 0; i = artist.IndexOf(album, i + 1, StringComparison.OrdinalIgnoreCase))
+        {
+            var (before, after) = (artist[..i], artist[(i + album.Length)..].TrimEnd(' ', ')', ']'));
+            if ((before.Trim().Length == 0 || OthersBefore().IsMatch(before)) && (after.Length == 0 || OthersFollow().IsMatch(after))) return album;
+        }
+        return artist;
+    }
+
     /// <summary>The main artist and the guest; null when no guest is named.</summary>
     private static (string Main, string Guest)? Split(string artist)
     {

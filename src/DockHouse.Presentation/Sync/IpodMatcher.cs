@@ -20,15 +20,25 @@ public static class IpodMatcher
 
     public static IpodMatchResult Match(IReadOnlyList<Track> library, IReadOnlyList<IpodTrack> ipod)
     {
-        var byKey = new Dictionary<string, List<Track>>();
+        var (byKey, bySentKey) = (new Dictionary<string, List<Track>>(), new Dictionary<string, List<Track>>());
+        static void Add(Dictionary<string, List<Track>> to, string key, Track track)
+        {
+            if (!to.TryGetValue(key, out var list)) to[key] = list = [];
+            list.Add(track);
+        }
         foreach (var track in library)
         {
-            var key = IpodSongFacts.MatchKey(track);
-            if (!byKey.TryGetValue(key, out var list)) byKey[key] = list = [];
-            list.Add(track);
+            Add(byKey, IpodSongFacts.MatchKey(track), track);
+            if (IpodSongFacts.SentKey(track) is { } sent) Add(bySentKey, sent, track);
         }
 
         var candidates = ipod.Select(p => (Song: p, Found: CandidatesFor(p, byKey))).ToList();
+        // A song sent under its album artist alone is looked for by that name only when nothing has the library's own.
+        if (bySentKey.Count > 0)
+        {
+            var taken = candidates.SelectMany(c => c.Found).Select(t => t.Id).ToHashSet();
+            candidates = candidates.Select(c => c.Found.Count > 0 ? c : (c.Song, CandidatesFor(c.Song, bySentKey).Where(t => !taken.Contains(t.Id)).ToList())).ToList();
+        }
         // A library song claimed by two or more iPod songs is a duplicate: neither claimant is linked.
         var claims = candidates.Where(c => c.Found.Count == 1).GroupBy(c => c.Found[0].Id).ToDictionary(g => g.Key, g => g.Count());
 
