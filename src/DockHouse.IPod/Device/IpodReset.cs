@@ -46,10 +46,25 @@ public static class IpodReset
     private const string NothingChanged = "Nothing was changed.";
     private const string Covers = "iPod_Control/Artwork/ArtworkDB";
 
-    /// <summary>Folders and files that even a full erase leaves: who the iPod is, Rockbox (some iPods start with it) and Windows' own.</summary>
+    /// <summary>
+    /// Folders and files that even a full erase leaves: what an iPod has from the factory or a restore, its games (not their saved games)
+    /// and the permissions bought games need to start (IC-Info.sidb), Rockbox (some iPods start with it) and Windows' own.
+    /// A restored iPod's files: iOpenPod's docs/research/mini2-finder-comparison-2026-10-22.md, and an iPod classic looked at on Dec 31 2026.
+    /// </summary>
     public static bool Keeps(string path) =>
-        new[] { "iPod_Control/Device", ".rockbox", "System Volume Information", "$RECYCLE.BIN" }
-            .Any(k => path.Equals(k, StringComparison.OrdinalIgnoreCase) || path.StartsWith(k + "/", StringComparison.OrdinalIgnoreCase));
+        Kept.Any(k => path.Equals(k, StringComparison.OrdinalIgnoreCase) || path.StartsWith(k + "/", StringComparison.OrdinalIgnoreCase));
+
+    private static readonly string[] Kept =
+    [
+        "iPod_Control/Device", "iPod_Control/Tones",
+        "iPod_Control/iTunes/iTunesControl", "iPod_Control/iTunes/iTunesPrefs", "iPod_Control/iTunes/iTunesPrefs.plist",
+        "iPod_Control/Games_RO", "iPod_Control/iTunes/IC-Info.sidb", "iPod_Control/iTunes/iTunesGameIDs",
+        "Notes/Instructions", "Contacts/ipod_created_instructions.vcf", "Contacts/ipod_created_sample.vcf", ".metadata_never_index",
+        ".rockbox", "System Volume Information", "$RECYCLE.BIN",
+    ];
+
+    /// <summary>A full erase empties these, but the folders stay: the iPod made them, and each game keeps its saved games and stats in its own.</summary>
+    private static readonly string[] KeptFolders = ["iPod_Control/GameData_RW", "iPod_Control/GameStats_WO", "Calendars", "Contacts", "Notes", "Recordings"];
 
     /// <summary>A file in iPod_Control/iTunes about songs that will be gone: plays, On-The-Go and Genius playlists.</summary>
     internal static bool IsAboutSongs(string name) => Regex.IsMatch(name,
@@ -184,7 +199,7 @@ public static class IpodReset
         foreach (var inner in folder.EnumerateDirectories("*", All).ToList())
         {
             var path = prefix + inner.Name;
-            if (Keeps(path) || inner.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+            if (Keeps(path) || KeptFolders.Contains(path, StringComparer.OrdinalIgnoreCase) || inner.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
             try
             {
                 RemoveEmptyFolders(inner, path + "/");

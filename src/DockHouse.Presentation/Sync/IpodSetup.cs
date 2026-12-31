@@ -171,7 +171,7 @@ public static class IpodEraseText
     public const string EverythingTitle = "Everything (full wipe)";
     public const string CantBeUndone = "This action cannot be undone";
     public const string BackupNote = "The song list is backed up to this PC first (not the songs).";
-    public const string SoftwareNote = "The iPod's own software and your DockHouse library aren't touched.";
+    public const string SoftwareNote = "The iPod's software, games and original files stay, and so does your library.";
     public const string UnsyncedPlays = "Plays and ratings since the last sync will be lost. To keep them, sync first.";
     public const string UnknownSongs = "The song list is missing, so DockHouse can't tell whether these songs are in your library.";
     public const string RockboxNote = "Rockbox stays on the iPod.";
@@ -191,10 +191,10 @@ public static class IpodEraseText
     public static string MediaLine(IpodDiskContents disk) =>
         disk.Media.Count == 0 ? "Nothing to delete" : TimeFormat.Count(disk.MediaFiles.Count(), "song or video", "songs and videos") + ", playlists and covers";
 
-    /// <summary>"All of the above, plus photos, contacts, notes, games and your own files (28 files)"</summary>
+    /// <summary>"All of the above, plus photos, contacts, notes, saved games and your own files (28 files)"</summary>
     public static string EverythingLine(IpodDiskContents disk) =>
         disk.Other.Count == 0 ? "All of the above. There are no other files on this iPod."
-        : $"All of the above, plus photos, contacts, notes, games and your own files ({TimeFormat.Count(disk.Other.Count, "file", "files")})";
+        : $"All of the above, plus photos, contacts, notes, saved games and your own files ({TimeFormat.Count(disk.Other.Count, "file", "files")})";
 
     /// <summary>The tooltip of the full wipe: "Other files are in: Photos, Notes, My Documents". Null = none in sight.</summary>
     public static string? OtherNames(IpodDiskContents disk)

@@ -141,8 +141,11 @@ public static class IpodSetupTests
         return r;
     }
 
-    private static readonly string[] Own = ["Photos/Photo Database", "Notes/list.txt", "My Files/deep/er/thesis.doc", "iPod_Control/iTunes/iTunesPrefs", "loose.txt", "iPod_Control/Games_RO/g.bin"];
-    private static readonly string[] Kept = ["iPod_Control/Device/SysInfo", ".rockbox/rockbox.ipod", "System Volume Information/x"];
+    private static readonly string[] Own = ["Photos/Photo Database", "Notes/list.txt", "My Files/deep/er/thesis.doc", "iPod_Control/iTunes/PhotosFolderName", "loose.txt", "iPod_Control/gamestats_WO/11004/en/stats", "iPod_Control/gamedata_RW/11004/savedgame"];
+    private static readonly string[] Kept = ["iPod_Control/Device/SysInfo", ".rockbox/rockbox.ipod", "System Volume Information/x",
+        "iPod_Control/Games_RO/11004/Manifest.plist", "iPod_Control/iTunes/IC-Info.sidb", "iPod_Control/iTunes/iTunesGameIDs",
+        "iPod_Control/Tones/Beep.tone", "iPod_Control/iTunes/iTunesControl", "iPod_Control/iTunes/iTunesPrefs", "iPod_Control/iTunes/iTunesPrefs.plist",
+        "Notes/Instructions", "Contacts/ipod_created_instructions.vcf", "Contacts/ipod_created_sample.vcf", ".metadata_never_index"];
     private static readonly string[] MediaToo = ["iPod_Control/iTunes/Play Counts", "iPod_Control/iTunes/OTGPlaylistInfo_1", "iPod_Control/Artwork/F1017_1.ithmb", "iPod_Control/Music/F03/VIDEO.m4v"];
 
     private static bool There(Rig r, params string[] files) => files.All(f => File.Exists(Path.Combine(r.Root, f)) && File.ReadAllText(Path.Combine(r.Root, f)) == f);
@@ -178,12 +181,19 @@ public static class IpodSetupTests
     {
         using var r = Full(dir);
         File.SetAttributes(Path.Combine(r.Root, Own[1]), FileAttributes.ReadOnly | FileAttributes.Hidden);
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(r.Root, "Recordings")).FullName, "memo.wav"), "mine");
+        File.WriteAllText(Path.Combine(r.Root, "Contacts", "mine.vcf"), "mine");
+        var addOns = Directory.CreateDirectory(Path.Combine(r.Root, "iPod_Control", "Games_RO", "11010", "CustomCardbacks")).FullName;
         var done = Setup(r).Erase(r.Root, Identity, IpodEraseKind.Everything, "iPod", null, default);
+        t.True("erase everything: games stay with their empty folders; their saved games and stats go, but not the folders for them", Directory.Exists(addOns)
+            && There(r, Kept[3], Kept[4]) && Gone(r, Own[5], Own[6]) && Directory.Exists(Path.Combine(r.Root, "iPod_Control", "gamedata_RW", "11004")) && Directory.Exists(Path.Combine(r.Root, "iPod_Control", "gamestats_WO", "11004", "en")));
+        t.True("erase everything: the person's own recordings and contacts go, the iPod's folders and samples stay",
+            Directory.GetFileSystemEntries(Path.Combine(r.Root, "Recordings")).Length == 0 && Directory.GetFiles(Path.Combine(r.Root, "Contacts")).Length == 2);
         t.True("erase everything: done", done is { Done: true, Problems.Count: 0 }, done.Message + string.Join("|", done.Problems));
         t.True("erase everything: songs and own files are gone, read-only and hidden ones too", NoMedia(r) && Gone(r, [.. Own, .. MediaToo]));
-        t.True("erase everything: the iPod's identity, Rockbox and Windows' folder stay", There(r, Kept));
+        t.True("erase everything: the iPod's identity, games, Rockbox and Windows' folder stay", There(r, Kept));
         t.True("erase everything: only the usual folders are left", Directory.GetDirectories(r.Root).Select(Path.GetFileName).Order(StringComparer.Ordinal)
-            .SequenceEqual(new[] { ".rockbox", "Calendars", "Contacts", "Notes", "System Volume Information", "iPod_Control" }.Order(StringComparer.Ordinal)),
+            .SequenceEqual(new[] { ".rockbox", "Calendars", "Contacts", "Notes", "Recordings", "System Volume Information", "iPod_Control" }.Order(StringComparer.Ordinal)),
             string.Join("|", Directory.GetDirectories(r.Root).Select(Path.GetFileName)));
         var input = Input(r);
         t.True("erase everything: it can be synced again", r.Runner.Run(r.Root, IpodSyncPlanner.Plan(input), input).Synced && IpodSnapshot.Read(r.Root).Database.Tracks.Count == 4);
@@ -282,7 +292,7 @@ public static class IpodSetupTests
         var window = new Presentation.ViewModels.IpodEraseViewModel("iPod", disk, 3, unsyncedPlays: true, hasRockbox: true);
         t.True("window: music and media to begin with, and nothing accepted yet", window.IsMedia && !window.IsEverything && !window.Accepted && window.ConfirmCommand.CanExecute(null));
         t.Equal("window: what music and media deletes", "1 song or video, playlists and covers|2 KB", window.MediaLine + "|" + window.MediaSize);
-        t.Equal("window: what a full wipe deletes", "All of the above, plus photos, contacts, notes, games and your own files (3 files)", window.EverythingLine);
+        t.Equal("window: what a full wipe deletes", "All of the above, plus photos, contacts, notes, saved games and your own files (3 files)", window.EverythingLine);
         t.Equal("window: the full wipe's size is everything together", DockHouse.Core.Util.TimeFormat.Size(2048 + 11), window.EverythingSize);
         t.Equal("window: the other folders are named in the tooltip", "Other files: Photos", window.OtherNames);
         var bare = new Presentation.ViewModels.IpodEraseViewModel("iPod", new IpodDiskContents { Media = [], Other = [] }, 0, false, false);
