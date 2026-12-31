@@ -6,8 +6,13 @@ namespace DockHouse.Core.Conversion;
 /// <summary>The exact ffmpeg arguments for one conversion (pure, so they can be checked without ffmpeg).</summary>
 public static class FfmpegArguments
 {
+    /// <summary>ffmpeg carries lyrics over by their name in the file. WMA has another one, and so has ID3 (WAV, AIFF, MP3) unless the new file is an MP3 too.</summary>
+    public static bool NeedsLyrics(Track t, IpodPlan p) => t.HasLyrics
+        && (t.Format == AudioFormat.Wma || (p.Action != IpodAction.ToMp3 && t.Format is AudioFormat.Wav or AudioFormat.Aiff or AudioFormat.Mp3));
+
     /// <param name="withCover">Copy the source's embedded picture into the new file (retried without it if that fails).</param>
-    public static IReadOnlyList<string> For(Track t, IpodPlan p, string input, string output, bool withCover = true)
+    /// <param name="lyrics">The song's lyrics, when <see cref="NeedsLyrics"/>; null = nothing extra.</param>
+    public static IReadOnlyList<string> For(Track t, IpodPlan p, string input, string output, bool withCover = true, string? lyrics = null)
     {
         var a = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i", input, "-map", "0:a:0" };
         var rewrap = p.Action == IpodAction.Rewrap;
@@ -15,6 +20,8 @@ public static class FfmpegArguments
         a.AddRange(["-map_metadata", "0"]);
         // Ogg and Opus keep their tags on the audio stream, not the file: copy those into the new file's tags too.
         if (t.Format is AudioFormat.Ogg or AudioFormat.Opus) a.AddRange(["-map_metadata", "0:s:a:0"]);
+        // A command line holds 32,767 characters; no song's lyrics come near.
+        if (lyrics is { Length: > 0 and < 20_000 }) a.AddRange(["-metadata", "lyrics=" + lyrics]);
         var rate = FormatInfo.DownsampleTarget(t.SampleRate);
         if (t.Channels > 2 && !rewrap) a.AddRange(["-ac", "2"]);
         switch (p.Action)

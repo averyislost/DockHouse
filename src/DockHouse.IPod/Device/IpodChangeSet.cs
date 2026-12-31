@@ -27,14 +27,22 @@ public abstract record IpodPlaylistChange;
 /// <see cref="IpodChangeSet.Add"/> named by <paramref name="NewSongKeys"/> (they only get track ids during the save).
 /// <paramref name="Key"/> identifies it in <see cref="IpodSaveResult.CreatedPlaylists"/>.
 /// </summary>
-public sealed record CreateIpodPlaylist(string Key, string Name, IReadOnlyList<uint> TrackIds, IReadOnlyList<string> NewSongKeys) : IpodPlaylistChange;
+public sealed record CreateIpodPlaylist(string Key, string Name, IReadOnlyList<uint> TrackIds, IReadOnlyList<string> NewSongKeys) : IpodPlaylistChange
+{
+    /// <summary>Where each new song goes in the finished list (0 = first), in rising order. Null: all of them at the end.</summary>
+    public IReadOnlyList<int>? NewAt { get; init; }
+}
 
 /// <summary>
 /// Rename (<paramref name="Name"/> not null) and/or set the songs of a playlist. Songs are <paramref name="TrackIds"/>
 /// followed by the new songs named by <paramref name="NewSongKeys"/>; with <paramref name="TrackIds"/> null and new
 /// songs given, the new songs are added after the playlist's current songs.
 /// </summary>
-public sealed record SetIpodPlaylist(ulong PersistentId, string? Name, IReadOnlyList<uint>? TrackIds, IReadOnlyList<string> NewSongKeys) : IpodPlaylistChange;
+public sealed record SetIpodPlaylist(ulong PersistentId, string? Name, IReadOnlyList<uint>? TrackIds, IReadOnlyList<string> NewSongKeys) : IpodPlaylistChange
+{
+    /// <summary>Where each new song goes in the finished list (0 = first), in rising order. Null: all of them at the end.</summary>
+    public IReadOnlyList<int>? NewAt { get; init; }
+}
 
 public sealed record DeleteIpodPlaylist(ulong PersistentId) : IpodPlaylistChange;
 

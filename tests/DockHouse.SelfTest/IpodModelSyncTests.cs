@@ -232,7 +232,7 @@ public static class IpodModelSyncTests
     private static string NanoFolder(string root) => Path.Combine(root, NanoDatabases.Folder.Replace('/', Path.DirectorySeparatorChar));
 
     /// <summary>An empty iPod nano (5th generation or later): the start of an IpodNanoTests scenario, signed for <see cref="GuidHex"/>.</summary>
-    private static void StartNano(string root, string scenario)
+    internal static void StartNano(string root, string scenario)
     {
         var start = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "iPodNano", scenario + ".json")))!;
         var itunes = Path.Combine(root, "iPod_Control", "iTunes");

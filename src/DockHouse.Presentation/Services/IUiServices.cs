@@ -14,6 +14,12 @@ public interface IUiServices
     /// <summary>Asks for a picture file; null = cancelled.</summary>
     string? PickPicture(string title);
 
+    /// <summary>Asks for a playlist file (.m3u, .m3u8) to open; null = cancelled.</summary>
+    string? PickPlaylistFile(string title);
+
+    /// <summary>Asks where to save a playlist file; asks before replacing one. Null = cancelled.</summary>
+    string? PickPlaylistSaveFile(string title, string fileName);
+
     /// <summary>The file as a JPEG or PNG of a sensible size; null = not a picture. Slow: not for the UI thread.</summary>
     byte[]? ReadPicture(string path, int shortSide = 600);
 

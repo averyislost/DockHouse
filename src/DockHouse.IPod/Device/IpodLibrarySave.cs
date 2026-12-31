@@ -289,8 +289,8 @@ public sealed partial class IpodLibrarySave
         List<int> NewSongs(IReadOnlyList<string> keys) => keys.Select(k => newSongIndex[k]).ToList();
         var edits = changes.Playlists.Select(change => change switch
         {
-            CreateIpodPlaylist c => (PlaylistEdit)new NewPlaylistEdit(c.Name, c.TrackIds, NewSongs(c.NewSongKeys)),
-            SetIpodPlaylist s => new ChangePlaylistEdit(s.PersistentId, s.Name, s.TrackIds, NewSongs(s.NewSongKeys)),
+            CreateIpodPlaylist c => (PlaylistEdit)new NewPlaylistEdit(c.Name, c.TrackIds, NewSongs(c.NewSongKeys)) { NewAt = c.NewAt },
+            SetIpodPlaylist s => new ChangePlaylistEdit(s.PersistentId, s.Name, s.TrackIds, NewSongs(s.NewSongKeys)) { NewAt = s.NewAt },
             DeleteIpodPlaylist d => new DeletePlaylistEdit(d.PersistentId),
             _ => throw new NotSupportedException($"Unknown playlist change. {NothingChanged}"),
         }).ToList();

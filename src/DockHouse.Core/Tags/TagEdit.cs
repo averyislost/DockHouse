@@ -92,12 +92,17 @@ public sealed class TagEditor
 
     private readonly Action<Track> _writeRating;
     private readonly PictureWriter _writePictures;
+    private readonly LyricsWriter _writeLyrics;
 
     /// <summary>Changes the pictures in a song's file and returns those it had.</summary>
     public delegate IReadOnlyList<SongPicture> PictureWriter(Track track, Func<IReadOnlyList<SongPicture>, IReadOnlyList<SongPicture>> change);
 
-    public TagEditor(MusicLibrary library, Action<Track>? writeFile = null, Action<Track>? writeRating = null, PictureWriter? writePictures = null)
+    /// <summary>Changes the lyrics in a song's file: gets those it has and gives the new ones (null = none).</summary>
+    public delegate void LyricsWriter(Track track, Func<string?, string?> change);
+
+    public TagEditor(MusicLibrary library, Action<Track>? writeFile = null, Action<Track>? writeRating = null, PictureWriter? writePictures = null, LyricsWriter? writeLyrics = null)
     {
+        _writeLyrics = writeLyrics ?? TagWriter.ChangeLyrics;
         _library = library;
         _writePictures = writePictures ?? TagWriter.ChangePictures;
         _writeFile = writeFile ?? TagWriter.Write;
@@ -109,7 +114,7 @@ public sealed class TagEditor
     /// An editor that changes only the library, never the music files (tags and ratings stay as they are on disk).
     /// For the Debug practice modes, which work on a temp copy of the library and must not touch real songs.
     /// </summary>
-    public static TagEditor LibraryOnly(MusicLibrary library) => new(library, static _ => { }, static _ => { }, static (_, _) => []);
+    public static TagEditor LibraryOnly(MusicLibrary library) => new(library, static _ => { }, static _ => { }, static (_, _) => [], static (t, change) => t.LyricsHash = FileTagExtras.LyricsHash(change(null)));
 
     public bool CanUndo
     {
@@ -321,6 +326,61 @@ public sealed class TagEditor
         });
     }
 
+    // ---------- Lyrics ----------
+
+    /// <param name="Change">See <see cref="LyricsWriter"/>.</param>
+    /// <param name="Text">What the file will say by then.</param>
+    private sealed record PendingLyrics(Func<string?, string?> Change, string? Text);
+    private readonly Dictionary<string, PendingLyrics> _pendingLyrics = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Changes the lyrics inside one song's file, and nothing else. A file in use (the playing song) gets them once it is free. Not in the
+    /// undo history: a look-up is no edit of the person's, and the Lyrics tab has its own way back.
+    /// </summary>
+    /// <param name="change">Gets the lyrics in the file and gives the new ones; the same = leave the file alone.</param>
+    /// <param name="text">What they will be: shown while the file waits (<see cref="WaitingLyrics"/>).</param>
+    public Task<TagEditResult> ChangeLyricsAsync(long trackId, Func<string?, string?> change, string? text) => Task.Run(() =>
+    {
+        _gate.Wait();
+        try
+        {
+            if (_library.Get(trackId) is not { } t) return new TagEditResult();
+            var write = new PendingLyrics(change, text);
+            try
+            {
+                WriteLyrics(t, write);
+                return new TagEditResult { Succeeded = 1 };
+            }
+            catch (Exception ex) when (IsFileInUse(ex))
+            {
+                lock (_lock) _pendingLyrics[t.Path] = write;
+                return new TagEditResult { Succeeded = 1, Waiting = 1 };
+            }
+            catch (Exception ex) { return new TagEditResult { Failures = [(t.Path, ex.Message)] }; }
+        }
+        finally { _gate.Release(); }
+    });
+
+    /// <summary>Whether a file is waiting for other lyrics, and which (null = none any more).</summary>
+    public bool WaitingLyrics(string path, out string? text)
+    {
+        lock (_lock)
+        {
+            var waits = _pendingLyrics.TryGetValue(path, out var p);
+            text = p?.Text;
+            return waits;
+        }
+    }
+
+    private void WriteLyrics(Track t, PendingLyrics write)
+    {
+        var copy = t.Clone();
+        _writeLyrics(copy, write.Change);
+        lock (_lock) _pendingLyrics.Remove(t.Path);
+        if ((copy.LyricsHash, copy.FileSize, copy.FileModifiedUtc) != (t.LyricsHash, t.FileSize, t.FileModifiedUtc))
+            _library.Update([t.Id], x => (x.LyricsHash, x.FileSize, x.FileModifiedUtc) = (copy.LyricsHash, copy.FileSize, copy.FileModifiedUtc));
+    }
+
     public Task<TagEditResult?> UndoAsync() => Task.Run(Undo);
 
     public TagEditResult? Undo()
@@ -381,7 +441,7 @@ public sealed class TagEditor
     /// <summary>Files waiting to be free for any kind of change.</summary>
     public int PendingFileCount
     {
-        get { lock (_lock) return _pendingRatings.Keys.Concat(_pendingTags).Concat(_pendingPictures.Keys).Distinct(StringComparer.OrdinalIgnoreCase).Count(); }
+        get { lock (_lock) return _pendingRatings.Keys.Concat(_pendingTags).Concat(_pendingPictures.Keys).Concat(_pendingLyrics.Keys).Distinct(StringComparer.OrdinalIgnoreCase).Count(); }
     }
 
     /// <summary>Songs whose rating is waiting for the file to be free.</summary>
@@ -435,6 +495,19 @@ public sealed class TagEditor
             }
             catch (Exception ex) when (IsFileInUse(ex)) { }
             catch (Exception) { lock (_lock) _pendingPictures.Remove(path); }
+        }
+
+        KeyValuePair<string, PendingLyrics>[] lyrics;
+        lock (_lock) lyrics = [.. _pendingLyrics];
+        foreach (var (path, write) in lyrics)
+        {
+            try
+            {
+                if (_library.GetByPath(path) is { } t) WriteLyrics(t, write);
+                lock (_lock) _pendingLyrics.Remove(path);
+            }
+            catch (Exception ex) when (IsFileInUse(ex)) { }
+            catch (Exception) { lock (_lock) _pendingLyrics.Remove(path); }
         }
 
         KeyValuePair<string, int>[] pending;

@@ -34,6 +34,10 @@ public sealed class AppSettings
     public double Volume { get; set; } = 1.0;
     public LibraryViewMode ViewMode { get; set; } = LibraryViewMode.CoverFlow;
     public bool ShowUpNext { get; set; } = true;
+    /// <summary>The panel on the right shows its Lyrics tab instead of Up Next.</summary>
+    public bool PanelShowsLyrics { get; set; }
+    /// <summary>Asks LRCLIB for each playing song's lyrics by itself while the Lyrics tab is open.</summary>
+    public bool LookUpLyrics { get; set; }
     /// <summary>What the left of Now Playing shows: "Bars", "Porthole" or "Format". Null (older settings files) or anything else = what
     /// <see cref="ShowVisualizer"/> says. Text, so that a name this version doesn't know can't spoil the whole file.</summary>
     public string? NowPlayingShows { get; set; }

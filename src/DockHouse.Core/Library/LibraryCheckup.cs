@@ -8,7 +8,7 @@ using DockHouse.Core.Util;
 namespace DockHouse.Core.Library;
 
 /// <summary>The checks, in the order they are listed. The names are saved with the ignored items: don't rename them.</summary>
-public enum CheckupKind { MissingCovers, AlbumGaps, MissingDetails, MissingFiles, Duplicates, LowQuality, FeaturedArtists }
+public enum CheckupKind { MissingCovers, AlbumGaps, MissingDetails, MissingFiles, Duplicates, LowQuality, FeaturedArtists, MissingLyrics }
 
 /// <summary>One thing a check found: an album, a song, the copies of a song, or a folder that isn't connected.</summary>
 /// <param name="Keys">What Ignore remembers: the album, or each of the songs (by path).</param>
@@ -52,6 +52,23 @@ public static class LibraryCheckup
             var looks = album.Tracks.Select(CheckupFolders.FolderOf).Distinct(StringComparer.OrdinalIgnoreCase).Select(folders.Look).ToList();
             if (looks.Any(l => l.State != FolderState.Found || l.Files.Any(ArtworkExtractor.IsFolderImage))) continue;
             found.Add(new CheckupFinding(CheckupKind.MissingCovers, [album.Key], album.Title, album.Artist, TimeFormat.Count(album.Tracks.Count, "song", "songs"), album.Tracks));
+        }
+        return found;
+    }
+
+    // ---------- Lyrics ----------
+
+    /// <summary>Songs without lyrics in their file or in a .lrc beside it. One whose file can't be found or read isn't listed.</summary>
+    /// <param name="note">What is known about a song already.</param>
+    public static List<CheckupFinding> MissingLyrics(IReadOnlyList<LibraryQuery.AlbumGroup> albums, CheckupFolders folders, Func<Track, string>? note = null, CancellationToken ct = default)
+    {
+        var found = new List<CheckupFinding>();
+        foreach (var t in albums.SelectMany(a => a.Tracks).Where(t => !t.HasLyrics))
+        {
+            ct.ThrowIfCancellationRequested();
+            var look = folders.Look(CheckupFolders.FolderOf(t));
+            if (look.State != FolderState.Found || folders.IsGone(t)) continue;
+            if (!look.Files.Contains(Path.GetFileNameWithoutExtension(t.Path) + ".lrc")) found.Add(OfSong(CheckupKind.MissingLyrics, t, note?.Invoke(t) ?? ""));
         }
         return found;
     }

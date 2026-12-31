@@ -19,6 +19,7 @@ public static class LibraryCheckupTests
         Covers(t);
         Gaps(t);
         Details(t);
+        Lyrics(t);
         Files(t);
         Duplicates(t);
         Quality(t);
@@ -76,6 +77,16 @@ public static class LibraryCheckupTests
         guest.Path = @"C:\made-up\Elsewhere\A\3.mp3";
         t.Equal("gaps: in another folder it is", "A: Missing 3 of 4", In([.. Numbered("A", 4, 1, 2, 4), guest]));
         t.Equal("gaps: a very long list is cut short", "1, 3, 5, 7, 9, 11, 13, 15 and 2 more", LibraryCheckup.Ranges([1, 3, 5, 7, 9, 11, 13, 15, 17, 19]));
+    }
+
+    private static void Lyrics(Check t)
+    {
+        var (bare, has) = (Song(1, "Amy", "A", 1, "Bare"), Song(2, "Amy", "A", 2, "Has"));
+        has.LyricsHash = "x";
+        var file = Path.GetFileName(bare.Path);
+        t.Equal("lyrics: a song without any, with what is known about it", "Bare: known", Text(LibraryCheckup.MissingLyrics(Albums(bare, has), With(file), _ => "known")));
+        t.Equal("lyrics: a .lrc beside it is enough", 0, LibraryCheckup.MissingLyrics(Albums(bare), With(file, Path.ChangeExtension(file, ".LRC"))).Count);
+        t.Equal("lyrics: a missing song isn't listed here", 0, LibraryCheckup.MissingLyrics(Albums(bare), With("other.mp3")).Count);
     }
 
     private static void Details(Check t)
@@ -212,9 +223,9 @@ public static class LibraryCheckupTests
         string Rows() => string.Join(" | ", window!.Rows.Select(r => (r.IsHeading ? "# " : "") + r.Title));
 
         Open();
-        t.True("window: nothing yet", Counts() == "…,…,…,…,…,…,…" && window!.EmptyText == "Checking…");
+        t.True("window: nothing yet", Counts() == "…,…,…,…,…,…,…,…" && window!.EmptyText == "Checking…");
         await window!.CheckAgainAsync();
-        t.Equal("window: the counts, audiobooks left out", "2,0,1,0,1,1,0", Counts());
+        t.Equal("window: the counts, audiobooks left out", "2,0,1,0,2,1,1,0", Counts());
         t.True("window: done", !window.IsChecking && window.StatusText == "" && window.CheckAgainCommand.CanExecute(null));
         t.True("window: covers; no look-up without the service", Rows() == "First | Best" && window.ShowsCoverButtons && !window.ShowsLookUp && !window.ShowsRemove);
         window.Select(window.Rows);
@@ -297,7 +308,7 @@ public static class LibraryCheckupTests
         // From the menu, with the real tools.
         rig.Ui.OnLibraryCheckup = w => window = w;
         vm.LibraryCheckupCommand.Execute(null);
-        t.True("menu: File > Library Checkup opens it", window is { Checks.Count: 7 });
+        t.True("menu: File > Library Checkup opens it", window is { Checks.Count: 8 });
         await window!.LastCheck;
         t.True("menu: Remove takes a list of songs", vm.RemoveFromLibraryCommand.CanExecute(library.Snapshot()) && !vm.RemoveFromLibraryCommand.CanExecute(new List<Track>()));
     }

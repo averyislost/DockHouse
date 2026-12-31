@@ -268,6 +268,8 @@ public sealed partial class IpodPageViewModel : ObservableObject, IDisposable
         _record = r.Record;
         LoadProblem = null;
         RecordBusy = r.Busy is not null;
+        if (!sameIpod) _doneMixKnown = false;
+        if (!_doneMixKnown && !RecordBusy) (_doneMix, _doneMixKnown) = (_record?.Mix is { Finished: true } mix ? mix.Number : null, true);
         if (_startFresh && sameIpod)
         {
             _damagedNotice = null;
@@ -676,6 +678,7 @@ public sealed partial class IpodPageViewModel : ObservableObject, IDisposable
         _mode = mode;
         _choicesTouched = true;
         OnPropertyChanged(nameof(IsEntireLibrary));
+        OnPropertyChanged(nameof(MixText));
         OnPropertyChanged(nameof(IsSelectedMode));
         RebuildNotices();   // the first-connection line differs
         ScheduleSaveChoices();
@@ -690,6 +693,7 @@ public sealed partial class IpodPageViewModel : ObservableObject, IDisposable
         _selectionVersion++;
         _ejectWhenDone = eject;
         OnPropertyChanged(nameof(IsEntireLibrary));
+        OnPropertyChanged(nameof(MixText));
         OnPropertyChanged(nameof(IsSelectedMode));
         OnPropertyChanged(nameof(EjectWhenDone));
         OnPropertyChanged(nameof(SyncsAudiobooks));

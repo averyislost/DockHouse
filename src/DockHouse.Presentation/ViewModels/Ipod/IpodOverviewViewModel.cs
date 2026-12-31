@@ -27,13 +27,20 @@ public sealed class IpodOverviewViewModel : IpodLinesViewModel
     /// <summary>"58.3 GB free now, 52.4 GB free after".</summary>
     public string FreeText => IpodPageText.FreeNowAndAfter(Page.Capacity);
 
+    /// <summary>How the songs were picked when the library doesn't fit; else null.</summary>
+    public string? MixText => Page.MixText is null ? null : IpodPageText.MixHalves;
+
     /// <summary>A big removal, little room left, songs below their own format; empty when there is nothing to warn about.</summary>
     public IReadOnlyList<string> Warnings
     {
         get
         {
             var list = new List<string>();
-            if (Page.Plan is { IsBigRemoval: true } plan) list.Add(IpodPageText.BigRemoval(plan.Remove.Count(r => !r.Item.Unticked)));
+            if (Page.Plan is { IsBigRemoval: true } plan)
+            {
+                var leaving = plan.Remove.Count(r => !r.Item.Unticked);
+                list.Add(Page.MixText is null ? IpodPageText.BigRemoval(leaving) : IpodPageText.BigSwap(leaving, plan.Add.Count(a => !a.Item.Unticked)));
+            }
             if (Page.Plan?.MissingWarning is { } missing) list.Add(missing);
             if (Page.Plan?.Warning is { } warning) list.Add(warning);
             if (Page.WontFitText is { } wontFit) list.Add(wontFit);
@@ -83,6 +90,10 @@ public sealed class IpodOverviewViewModel : IpodLinesViewModel
                 break;
             case nameof(IpodPageViewModel.Capacity):
                 OnPropertyChanged(nameof(FreeText));
+                break;
+            case nameof(IpodPageViewModel.MixText):
+                OnPropertyChanged(nameof(MixText));
+                OnPropertyChanged(nameof(Warnings));
                 break;
             case nameof(IpodPageViewModel.Plan):
             case nameof(IpodPageViewModel.WontFitText):

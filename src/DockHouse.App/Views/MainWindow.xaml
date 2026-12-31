@@ -45,6 +45,7 @@
                 <MenuItem Header="New Playlist from _Selection" Command="{Binding NewPlaylistFromSelectionCommand}" InputGestureText="Ctrl+Shift+N"
                           IsEnabled="{Binding HasSelection}" />
                 <MenuItem Header="New S_mart Playlist…" Command="{Binding NewSmartPlaylistCommand}" InputGestureText="Ctrl+Alt+N" />
+                <MenuItem Header="_Import Playlist…" Command="{Binding ImportPlaylistCommand}" />
                 <Separator />
                 <MenuItem Header="_Add Folder to Library…" Command="{Binding AddMusicFolderCommand}" InputGestureText="Ctrl+O" />
                 <MenuItem Header="Music _Folders…" Command="{Binding MusicFoldersCommand}" />
@@ -71,6 +72,8 @@
                 <Separator />
                 <MenuItem Header="Move _Featured Artists to Song Names" Command="{Binding ToggleMoveFeaturedArtistsCommand}" IsChecked="{Binding MovesFeaturedArtists, Mode=OneWay}"
                           ToolTip="For songs as they are added. Changes your music files." />
+                <MenuItem Header="Look Up _Lyrics Automatically" Command="{Binding ToggleLookUpLyricsCommand}" IsChecked="{Binding LooksUpLyrics, Mode=OneWay}"
+                          ToolTip="For each playing song without lyrics, while the Lyrics tab is open. Saves them into your music files." />
                 <Separator />
                 <MenuItem Header="_Equalizer…" Command="{Binding EqualizerCommand}" InputGestureText="Ctrl+Alt+E" />
                 <MenuItem Header="Playback _Settings…" Command="{Binding PlaybackSettingsCommand}" InputGestureText="Ctrl+," />
@@ -418,7 +421,7 @@
                                 <Path Data="{StaticResource IconBrowser}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="14" Height="10" />
                             </Button>
                             <ToggleButton Style="{StaticResource ToolSegment}" BorderThickness="1,0,0,0" IsChecked="{Binding ShowUpNext}" Tag="{Binding ShowUpNext}"
-                                          AutomationProperties.Name="Up Next" ToolTip="Show or hide Up Next">
+                                          AutomationProperties.Name="Up Next / Lyrics" ToolTip="Show or hide Up Next / Lyrics">
                                 <Path Data="{StaticResource IconUpNext}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" Width="14" Height="10" />
                             </ToggleButton>
                         </UniformGrid>
@@ -833,9 +836,13 @@
             <Border x:Name="UpNextPanel" Grid.Column="2" Width="284" Background="{DynamicResource PanelBackground}"
                     Visibility="{Binding ShowUpNext, Converter={StaticResource BoolToVis}}">
                 <DockPanel>
-                    <Grid DockPanel.Dock="Top" Margin="16,14,10,6">
-                        <TextBlock Text="Up Next" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        <Button Style="{StaticResource LinkButton}" Content="Clear" Command="{Binding ClearUpNextCommand}" HorizontalAlignment="Right" FontSize="12" />
+                    <Grid DockPanel.Dock="Top" Margin="4,6,10,2">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource PageTab}" GroupName="SidePanelTabs" Content="Up Next" IsChecked="{Binding ShowsQueue}" />
+                            <RadioButton Style="{StaticResource PageTab}" GroupName="SidePanelTabs" Content="Lyrics" IsChecked="{Binding ShowsLyrics}" />
+                        </StackPanel>
+                        <Button Style="{StaticResource LinkButton}" Content="Clear" Command="{Binding ClearUpNextCommand}" HorizontalAlignment="Right" FontSize="12"
+                                Visibility="{Binding ShowsQueue, Converter={StaticResource BoolToVis}}" />
                     </Grid>
 
                     <StackPanel DockPanel.Dock="Top" Visibility="{Binding HasNowPlaying, Converter={StaticResource BoolToVis}}">
@@ -860,6 +867,9 @@
                         </Border>
                     </StackPanel>
 
+                    <Grid>
+                    <v:LyricsView DataContext="{Binding Lyrics}" Visibility="{Binding DataContext.ShowsLyrics, ElementName=UpNextPanel, Converter={StaticResource BoolToVis}}" />
+                    <DockPanel Visibility="{Binding ShowsQueue, Converter={StaticResource BoolToVis}}">
                     <TextBlock DockPanel.Dock="Top" Text="{Binding UpNextHeader}" Style="{StaticResource SectionHeader}" Margin="16,16,10,6" TextTrimming="CharacterEllipsis" />
 
                     <TextBlock DockPanel.Dock="Bottom" Margin="16,8,16,12" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSubtle}"
@@ -931,6 +941,8 @@
                         <Canvas IsHitTestVisible="False" ClipToBounds="True">
                             <Rectangle x:Name="UpNextDropLine" Height="2" Fill="{DynamicResource AccentBrush}" Visibility="Collapsed" />
                         </Canvas>
+                    </Grid>
+                    </DockPanel>
                     </Grid>
                 </DockPanel>
             </Border>

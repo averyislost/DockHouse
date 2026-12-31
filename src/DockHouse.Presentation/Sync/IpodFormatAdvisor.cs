@@ -8,7 +8,12 @@ namespace DockHouse.Presentation.Sync;
 public sealed record IpodFormatOption(IpodFormatChoice Choice, string Label, long Bytes, bool Fits, bool Recommended)
 {
     /// <summary>"ALAC – lossless · about 88 GB · fits" / "AAC 256 kbps · about 25 GB · won't fit".</summary>
-    public string Text => Sized ? $"{Label} · about {TimeFormat.Size(Bytes)} · {(Fits ? "fits" : "won't fit")}" : Label;
+    public string Text => !Sized ? Label : Songs is { } songs ? $"{Label} · {IpodPageText.AboutSongs(songs, Of)}"
+        : $"{Label} · about {TimeFormat.Size(Bytes)} · {(Fits ? "fits" : "won't fit")}";
+
+    /// <summary>The library doesn't fit in this format: how many of its songs (<see cref="Of"/>) DockHouse would pick (<see cref="IpodAutofill"/>).</summary>
+    public int? Songs { get; init; }
+    public int Of { get; init; }
 
     /// <summary>False before the sizes are known (only the label is shown).</summary>
     public bool Sized { get; init; } = true;
@@ -80,7 +85,7 @@ public static class IpodFormatAdvisor
     /// </summary>
     public static string? WontFitText(IReadOnlyList<IpodFormatOption> options, IpodFormatChoice chosen)
     {
-        if (options.FirstOrDefault(o => o.Choice == chosen) is not { Fits: false } option) return null;
+        if (options.FirstOrDefault(o => o.Choice == chosen) is not { Fits: false, Songs: null } option) return null;
         var text = $"Leaves too little room: about {TimeFormat.Size(Math.Max(0, option.Overflow))} over the 10% your iPod should keep free.";
         return options.FirstOrDefault(o => o.Recommended) is { Fits: true } better
             ? $"{text} {better.Label} would fit."

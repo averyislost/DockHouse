@@ -26,6 +26,8 @@ public sealed class IpodDeviceRecord
     public List<long> KeptOffPlaylists { get; set; } = [];
     /// <summary>iPod songs the user chose to keep in Review (persistent ids); not asked about again.</summary>
     public List<ulong> KeptUnmatched { get; set; } = [];
+    /// <summary>The songs picked for this iPod because the whole library doesn't fit (<see cref="IpodAutofill"/>). Null: it fits, or only what is ticked is synced.</summary>
+    public IpodMix? Mix { get; set; }
     /// <summary>The target format (<see cref="DockHouse.Core.Formats.IpodFormatChoices.Key"/>); default "alac".</summary>
     public string ConvertTo { get; set; } = "alac";
     /// <summary>
@@ -62,6 +64,7 @@ public sealed class IpodDeviceRecord
         Playlists ??= [];
         KeptOffPlaylists ??= [];
         KeptUnmatched ??= [];
+        if (Mix is not null) (Mix.Songs, Mix.Format) = (Mix.Songs ?? [], Mix.Format ?? "");
         ConvertTo ??= "alac";
         Overrides = (Overrides ?? []).Where(o => o is not null).ToList();
         foreach (var o in Overrides) o.ConvertTo ??= "alac";

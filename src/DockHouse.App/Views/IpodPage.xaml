@@ -417,6 +417,9 @@
                 <TextBlock Text="Sync music" Style="{StaticResource PageTitle}" Margin="0,0,0,10" />
                 <StackPanel Margin="0,0,0,4" Style="{StaticResource OffWhileSyncing}">
                     <RadioButton Content="Entire library" IsChecked="{Binding IsEntireLibrary}" Margin="0,0,0,8" />
+                    <!-- The library is bigger than the iPod: what DockHouse does about it (IpodAutofill). -->
+                    <TextBlock Text="{Binding MixText}" Style="{StaticResource Muted}" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" Margin="22,-4,0,8"
+                               Visibility="{Binding MixText, Converter={StaticResource NotEmptyToVis}}" />
                     <RadioButton Content="Selected playlists, artists, albums and genres" IsChecked="{Binding IsSelectedMode}" Margin="0,0,0,8" />
                     <!-- Audiobooks and podcasts go by these alone, whichever of the two above is chosen. -->
                     <CheckBox Content="Sync audiobooks" IsChecked="{Binding SyncsAudiobooks}" Margin="0,4,0,0" HorizontalAlignment="Left" />

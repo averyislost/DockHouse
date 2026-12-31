@@ -134,25 +134,60 @@ public static class TagWriter
     /// </summary>
     public static IReadOnlyList<SongPicture> ChangePictures(Track t, Func<IReadOnlyList<SongPicture>, IReadOnlyList<SongPicture>> change)
     {
+        IReadOnlyList<SongPicture> before = [];
+        ChangeCopy(t, file =>
+        {
+            before = file.Tag.Pictures.Select(p => new SongPicture(p.Data.Data, (int)p.Type, p.MimeType ?? "", p.Description ?? "")).ToList();
+            file.Tag.Pictures = change(before).Select(TagLib.IPicture (p) => new TagLib.Picture(new TagLib.ByteVector(p.Data))
+            {
+                Type = (TagLib.PictureType)p.Type, MimeType = p.Mime, Description = p.Description,
+            }).ToArray();
+            return true;
+        });
+        return before;
+    }
+
+    /// <summary>
+    /// Changes only the lyrics inside a song's file, in the same safe way, and refreshes its fingerprint, size and modified time.
+    /// <paramref name="change"/> gets the lyrics in the file (null = none) and gives the new ones; the same ones = the file isn't touched.
+    /// </summary>
+    public static void ChangeLyrics(Track t, Func<string?, string?> change)
+    {
+        string? after = null;
+        ChangeCopy(t, file =>
+        {
+            var before = string.IsNullOrWhiteSpace(file.Tag.Lyrics) ? null : file.Tag.Lyrics;
+            after = change(before) is { } words && !string.IsNullOrWhiteSpace(words) ? words : null;
+            if (after == before) return false;
+            // An MP3 can hold lyrics in several languages: only the ones that are shown change.
+            if (file.GetTag(TagLib.TagTypes.Id3v2, false) is TagLib.Id3v2.Tag id3
+                && TagLib.Id3v2.UnsynchronisedLyricsFrame.GetPreferred(id3, "", "eng") is { } frame && frame.Text == before)
+            {
+                if (after is null) id3.RemoveFrame(frame);
+                else (frame.TextEncoding, frame.Text) = (TagLib.Id3v2.Tag.DefaultEncoding, after);   // the old one may not know these letters
+            }
+            if (file.Tag.Lyrics != after && (after is not null || file.Tag.Lyrics == before)) file.Tag.Lyrics = after;
+            return true;
+        });
+        t.LyricsHash = FileTagExtras.LyricsHash(TagReader.ReadLyrics(t.Path));
+    }
+
+    /// <summary>Changes a copy of the file and swaps it in. <paramref name="change"/> says whether there is anything to save.</summary>
+    private static void ChangeCopy(Track t, Func<TagLib.File, bool> change)
+    {
         // In use or read-only: said here, before anything is copied.
         WaitUntilFree(t.Path);
         var temp = t.Path + TempEnding;   // not a music file's ending, so the folder watcher leaves it alone
         try
         {
             File.Copy(t.Path, temp, overwrite: true);
-            IReadOnlyList<SongPicture> before;
             using (var file = TagLib.File.Create(temp, "taglib/" + Path.GetExtension(t.Path).TrimStart('.').ToLowerInvariant(), TagLib.ReadStyle.None))
             {
-                before = file.Tag.Pictures.Select(p => new SongPicture(p.Data.Data, (int)p.Type, p.MimeType ?? "", p.Description ?? "")).ToList();
-                file.Tag.Pictures = change(before).Select(TagLib.IPicture (p) => new TagLib.Picture(new TagLib.ByteVector(p.Data))
-                {
-                    Type = (TagLib.PictureType)p.Type, MimeType = p.Mime, Description = p.Description,
-                }).ToArray();
+                if (!change(file)) return;
                 file.Save();
             }
             AtomicFile.Swap(temp, t.Path);
             Refresh(t);
-            return before;
         }
         finally
         {

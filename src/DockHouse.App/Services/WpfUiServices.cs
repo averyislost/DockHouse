@@ -185,6 +185,23 @@ public sealed class WpfUiServices : IUiServices
         return ok == true ? dialog.FileName : null;
     }
 
+    public string? PickPlaylistFile(string title)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = title, Filter = "Playlists|*.m3u8;*.m3u|All files|*.*" };
+        var ok = DialogOwner() is { } owner ? dialog.ShowDialog(owner) : dialog.ShowDialog();
+        return ok == true ? dialog.FileName : null;
+    }
+
+    public string? PickPlaylistSaveFile(string title, string fileName)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = title, FileName = fileName, Filter = "Playlist|*.m3u8", DefaultExt = ".m3u8", AddExtension = true, OverwritePrompt = true,
+        };
+        var ok = DialogOwner() is { } owner ? dialog.ShowDialog(owner) : dialog.ShowDialog();
+        return ok == true ? dialog.FileName : null;
+    }
+
     public byte[]? ReadPicture(string path, int shortSide = 600) => PictureFile.Read(path, shortSide);
 
     public void ShowPhotoCredit(string title, string message, string page)

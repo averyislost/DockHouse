@@ -181,6 +181,11 @@ internal sealed class FakeUi : IUiServices
     public string? PictureAnswer { get; set; }
     public byte[]? PictureBytes { get; set; }
     public string? PickPicture(string title) => PictureAnswer;
+    /// <summary>The playlist file chosen to open or save (null = cancelled), and the name offered.</summary>
+    public string? PlaylistFileAnswer { get; set; }
+    public string? PlaylistFileOffered { get; private set; }
+    public string? PickPlaylistFile(string title) => PlaylistFileAnswer;
+    public string? PickPlaylistSaveFile(string title, string fileName) { PlaylistFileOffered = fileName; return PlaylistFileAnswer; }
     public byte[]? ReadPicture(string path, int shortSide = 600) => PictureBytes;
     public List<(string Title, string Message, string Page)> PhotoCredits { get; } = [];
     public void ShowPhotoCredit(string title, string message, string page) => PhotoCredits.Add((title, message, page));

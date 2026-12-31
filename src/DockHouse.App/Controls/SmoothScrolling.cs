@@ -78,8 +78,22 @@ public static class SmoothScrolling
         if (viewer is { CanContentScroll: true, TemplatedParent: ItemsControl list } && VirtualizingPanel.GetScrollUnit(list) == ScrollUnit.Item) return;
 
         e.Handled = true;
+        Turn(viewer, WheelGlide.StepFor(e.Delta, SystemParameters.WheelScrollLines, viewer.ViewportHeight));
+    }
+
+    /// <summary>Scrolls there; with <paramref name="glide"/> as the wheel does, unless smooth scrolling is off.</summary>
+    public static void GlideTo(ScrollViewer viewer, double offset, bool glide)
+    {
+        offset = Math.Clamp(offset, 0, viewer.ScrollableHeight);
+        Glides.GetOrCreateValue(viewer).Stop();
+        if (!glide || !_on) viewer.ScrollToVerticalOffset(offset);
+        else if (Math.Abs(offset - viewer.VerticalOffset) >= 0.5) Turn(viewer, offset - viewer.VerticalOffset);
+    }
+
+    private static void Turn(ScrollViewer viewer, double step)
+    {
         var glide = Glides.GetOrCreateValue(viewer);
-        glide.Turn(WheelGlide.StepFor(e.Delta, SystemParameters.WheelScrollLines, viewer.ViewportHeight), viewer.VerticalOffset, viewer.ScrollableHeight);
+        glide.Turn(step, viewer.VerticalOffset, viewer.ScrollableHeight);
         if (!glide.IsMoving) return;
         if (!SystemParameters.ClientAreaAnimation)   // "Animation effects" off in Windows: go there at once
         {

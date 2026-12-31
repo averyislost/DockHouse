@@ -42,10 +42,42 @@ public static class ConversionMediaTests
         }
     }
 
+    /// <summary>Lyrics DockHouse writes into a song of any format: the song itself stays as it was, and a converted copy has them too.</summary>
+    private static void Lyrics(Check t, string lib, string work, FfmpegConverter converter)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(work, "lyrics-" + Guid.NewGuid().ToString("N")[..8])).FullName;
+        const string words = "made up one\n\nżółw 海";
+        foreach (var source in Directory.GetFiles(lib, "*.*", SearchOption.AllDirectories).Where(f => FormatInfo.IsAudioFile(f) && Path.GetFileName(f) != "broken.mp3")
+                     .GroupBy(f => Path.GetExtension(f).ToLowerInvariant()).Select(g => g.Order(StringComparer.Ordinal).First()))
+        {
+            var kind = Path.GetExtension(source).TrimStart('.').ToLowerInvariant();
+            var path = Path.Combine(folder, "song." + kind);
+            File.Copy(source, path);
+            var before = TagReader.Read(path);
+            var song = TagReader.Read(path);
+            TagWriter.ChangeLyrics(song, _ => words);
+            var after = TagReader.Read(path);
+            t.True($"lyrics in {kind}: written, the rest of the song is as before", TagReader.ReadLyrics(path)?.ReplaceLineEndings("\n") == words && after.LyricsHash == song.LyricsHash
+                && (after.Title, after.Artist, after.Album, after.TrackNumber, after.DurationMs, after.SampleRate, after.HasEmbeddedArtwork)
+                    == (before.Title, before.Artist, before.Album, before.TrackNumber, before.DurationMs, before.SampleRate, before.HasEmbeddedArtwork), TagReader.ReadLyrics(path));
+            foreach (var choice in new[] { IpodFormatChoice.Alac, IpodFormatChoice.Aac256, IpodFormatChoice.Mp3192 })
+            {
+                var plan = FormatInfo.PlanForIpod(after, choice);
+                if (!FormatInfo.NeedsConversion(plan)) continue;
+                var output = Path.Combine(folder, $"{kind}-{choice}" + FormatInfo.OutputExtension(plan));
+                var result = converter.Convert(after, plan, output, CancellationToken.None);
+                t.True($"lyrics in {kind}: also in the copy for the iPod ({choice})", result.Error is null && TagReader.ReadLyrics(output)?.ReplaceLineEndings("\n") == words, result.Error ?? TagReader.ReadLyrics(output));
+            }
+            TagWriter.ChangeLyrics(song, _ => null);
+            t.True($"lyrics in {kind}: and gone again", TagReader.ReadLyrics(path) is null && song.LyricsHash is null);
+        }
+    }
+
     private static void Run(Check t, string mediaRoot, string work, string ffmpeg, string maker)
     {
         var converter = new FfmpegConverter(ffmpeg);
         var lib = Path.Combine(mediaRoot, "Library");
+        Lyrics(t, lib, work, converter);
         string Src(string relative) => relative.StartsWith("tagged/") ? Path.Combine(mediaRoot, relative) : Path.Combine(lib, relative);
         const string welcome = "Pink Floyd/Wish You Were Here/02 Welcome to the Machine.flac";
         const string cigar = "Pink Floyd/Wish You Were Here/03 Have a Cigar.flac";

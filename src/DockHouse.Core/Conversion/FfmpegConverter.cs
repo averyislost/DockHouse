@@ -28,14 +28,15 @@ public sealed class FfmpegConverter : IAudioConverter
         var folder = Path.GetDirectoryName(Path.GetFullPath(outputPath));
         if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
 
-        var run = Run(FfmpegArguments.For(source, plan, source.Path, outputPath, withCover: true), outputPath, ct);
+        var lyrics = FfmpegArguments.NeedsLyrics(source, plan) ? TagReader.ReadLyrics(source.Path) : null;
+        var run = Run(FfmpegArguments.For(source, plan, source.Path, outputPath, withCover: true, lyrics), outputPath, ct);
         if (run.StartFailed) return ConversionResult.Fail("ffmpeg couldn't be started");
         if (run.TimedOut) return ConversionResult.Fail("it took too long to convert");
         if (run.ExitCode != 0 && plan.Action != IpodAction.Rewrap)
         {
             // Some covers can't go into the new file: try once more without the picture.
             TryDelete(outputPath);
-            run = Run(FfmpegArguments.For(source, plan, source.Path, outputPath, withCover: false), outputPath, ct);
+            run = Run(FfmpegArguments.For(source, plan, source.Path, outputPath, withCover: false, lyrics), outputPath, ct);
             if (run.StartFailed) return ConversionResult.Fail("ffmpeg couldn't be started");
             if (run.TimedOut) return ConversionResult.Fail("it took too long to convert");
         }

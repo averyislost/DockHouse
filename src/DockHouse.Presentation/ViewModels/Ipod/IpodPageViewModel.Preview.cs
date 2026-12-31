@@ -90,7 +90,7 @@ public sealed partial class IpodPageViewModel
 
     /// <param name="Input">The input that made the plan; null for a plan the runner made (it can't be synced).</param>
     private sealed record PlanResult(IpodSyncInput? Input, IpodSyncPlan Plan, IpodFormatRules Rules, IReadOnlyList<IpodOverviewNode> Lines,
-        string Summary, string? BelowOwnFormat, int Staying, IpodCapacity Capacity, IReadOnlyList<IpodFormatOption>? FormatOptions = null);
+        string Summary, string? BelowOwnFormat, int Staying, IpodCapacity Capacity, IReadOnlyList<IpodFormatOption>? FormatOptions = null, IpodMixFacts? Mix = null);
 
     /// <summary>
     /// Plans again in the background after any change to the choices, unticks, review choices or the library, after
@@ -128,6 +128,7 @@ public sealed partial class IpodPageViewModel
         var dropPlays = _dropPlays;
         var format = CurrentFormat();
         var podcasts = HasPodcasts;
+        var doneMix = _doneMix;
         StartJob(Options.Debounce, () => Is(ref _planVersion, version), () =>
         {
             PlanResult result;
@@ -145,8 +146,8 @@ public sealed partial class IpodPageViewModel
                     ShowsCovers = look.Model?.Capabilities is not { CoverFormats.Count: 0 },
                     FormatFor = rules.PlanFor, FormatSettings = format, DropPlays = dropPlays,
                 };
-                var plan = Options.Plan(input);
-                result = MakePlanResult(input, plan, look, rules) with { FormatOptions = OptionsFor(plan, tracks, look, rules, record, unticked) };
+                var filled = IpodAutofill.Plan(input, Options.Plan, rules, doneMix, DateTime.UtcNow);
+                result = MakePlanResult(filled.Input, filled.Plan, look, rules) with { FormatOptions = filled.Options, Mix = filled.Mix };
             }
             catch (Exception e) when (e is not OutOfMemoryException)
             {
@@ -197,7 +198,13 @@ public sealed partial class IpodPageViewModel
         BelowOwnFormatText = r.BelowOwnFormat;
         SetStaying(r.Staying);
         ShowCapacity(r.Capacity);
-        if (r.FormatOptions is { } formatOptions) FormatOptions = formatOptions;
+        if (r.FormatOptions is { } formatOptions)
+        {
+            // A plan the runner made says nothing about these: they stay until the reload has planned again.
+            _mix = r.Mix;
+            FormatOptions = formatOptions;
+            OnPropertyChanged(nameof(MixText));
+        }
         _planWarning = r.Plan.Warning;
         _missingWarning = r.Plan.MissingWarning;
         _planError = null;

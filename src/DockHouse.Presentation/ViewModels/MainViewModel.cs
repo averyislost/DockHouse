@@ -680,6 +680,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _searchTimer.Dispose();
         _libraryRefreshTimer.Dispose();
         _guestTimer?.Dispose();
+        _lyricsBulk?.Stop();
     }
 
     public void SaveSettings() => _settingsStore.Save(_settings);

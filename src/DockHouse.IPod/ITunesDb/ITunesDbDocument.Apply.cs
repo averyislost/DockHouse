@@ -15,6 +15,8 @@ public sealed record NewPlaylistEdit(string Name, IReadOnlyList<uint> TrackIds, 
 {
     /// <summary>The iPod shows the songs in this order whatever else it knows (made by hand on the iPod).</summary>
     public bool SortedByHand { get; init; }
+    /// <summary>Where each new song goes in the finished list (0 = first), in rising order. Null: all of them at the end.</summary>
+    public IReadOnlyList<int>? NewAt { get; init; }
 }
 
 /// <summary>
@@ -22,7 +24,11 @@ public sealed record NewPlaylistEdit(string Name, IReadOnlyList<uint> TrackIds, 
 /// new songs (indexes, as in <see cref="NewPlaylistEdit"/>). With <paramref name="TrackIds"/> null and new songs given,
 /// they are added after the playlist's current songs.
 /// </summary>
-public sealed record ChangePlaylistEdit(ulong PersistentId, string? Name, IReadOnlyList<uint>? TrackIds, IReadOnlyList<int>? NewSongs = null) : PlaylistEdit;
+public sealed record ChangePlaylistEdit(ulong PersistentId, string? Name, IReadOnlyList<uint>? TrackIds, IReadOnlyList<int>? NewSongs = null) : PlaylistEdit
+{
+    /// <summary>Where each new song goes in the finished list (0 = first), in rising order. Null: all of them at the end.</summary>
+    public IReadOnlyList<int>? NewAt { get; init; }
+}
 
 public sealed record DeletePlaylistEdit(ulong PersistentId) : PlaylistEdit;
 
@@ -227,15 +233,25 @@ public sealed partial class ITunesDbDocument
         var mhits = new Dictionary<uint, Chunk>();
         foreach (var t in Tracks) mhits.TryAdd(t.U32(OffTrackId), t);
         var freshSet = new HashSet<Chunk>();
-        IReadOnlyList<uint> Members(IReadOnlyList<uint> ids, IReadOnlyList<int>? newSongs) =>
-            newSongs is not { Count: > 0 } ? ids : [.. ids, .. newSongs.Select(i => newMhits[i].U32(OffTrackId))];
+        IReadOnlyList<uint> Members(IReadOnlyList<uint> ids, IReadOnlyList<int>? newSongs, IReadOnlyList<int>? newAt)
+        {
+            if (newSongs is not { Count: > 0 }) return ids;
+            var added = newSongs.Select(i => newMhits[i].U32(OffTrackId)).ToList();
+            if (newAt is null) return [.. ids, .. added];
+            // Both lists keep their order; a new song's turn comes at its place.
+            var all = new List<uint>(ids.Count + added.Count);
+            var (old, next) = (0, 0);
+            while (old < ids.Count || next < added.Count)
+                all.Add(next < added.Count && (old >= ids.Count || newAt[next] <= all.Count) ? added[next++] : ids[old++]);
+            return all;
+        }
         foreach (var edit in playlists)
             switch (edit)
             {
                 case NewPlaylistEdit n:
                 {
                     var id = playlistIds.Take();
-                    var members = Members(n.TrackIds, n.NewSongs);
+                    var members = Members(n.TrackIds, n.NewSongs, n.NewAt);
                     foreach (var (_, rows) in PlaylistLists())
                     {
                         var row = NewPlaylistRow(id, n.Name, members, mhits, freshSet);
@@ -250,7 +266,7 @@ public sealed partial class ITunesDbDocument
                     var targets = PlaylistRows(2, 3).Where(p => IsVisible(p.Kind, p.Row) && PlaylistIdOf(p.Row) == c.PersistentId).ToList();
                     var authority = targets.First(p => p.Kind == MainPlaylists).Row;
                     var current = authority.ChildrenWith("mhip").Select(TrackIdOf).ToList();
-                    var members = c.TrackIds is not null || c.NewSongs is { Count: > 0 } ? Members(c.TrackIds ?? current, c.NewSongs) : null;
+                    var members = c.TrackIds is not null || c.NewSongs is { Count: > 0 } ? Members(c.TrackIds ?? current, c.NewSongs, c.NewAt) : null;
                     var rename = c.Name is not null && c.Name != PlaylistName(authority);
                     var replace = members is not null && PlaylistMembersDiffer(authority, members);
                     foreach (var (_, target) in targets)
@@ -325,8 +341,10 @@ public sealed partial class ITunesDbDocument
     {
         var changed = false;
         var deleted = new HashSet<ulong>();
-        void Songs(IReadOnlyList<uint>? ids, IReadOnlyList<int>? newSongs)
+        void Songs(IReadOnlyList<uint>? ids, IReadOnlyList<int>? newSongs, IReadOnlyList<int>? newAt)
         {
+            if (newAt is not null && newAt.Count != (newSongs?.Count ?? 0))
+                throw new ArgumentException($"A playlist doesn't say where each new song goes. {NothingChanged}");
             foreach (var id in ids ?? [])
                 if (!keptIds.Contains(id))
                     throw new ArgumentException($"A playlist can only list songs that are on the iPod (track {id} isn't). {NothingChanged}");
@@ -345,14 +363,14 @@ public sealed partial class ITunesDbDocument
             {
                 case NewPlaylistEdit n:
                     ValidatePlaylistName(n.Name);
-                    Songs(n.TrackIds, n.NewSongs);
+                    Songs(n.TrackIds, n.NewSongs, n.NewAt);
                     changed = true;
                     break;
                 case ChangePlaylistEdit c:
                 {
                     var row = Editable(c.PersistentId, "changed");
                     if (c.Name is not null) ValidatePlaylistName(c.Name);
-                    Songs(c.TrackIds, c.NewSongs);
+                    Songs(c.TrackIds, c.NewSongs, c.NewAt);
                     var items = row.ChildrenWith("mhip").ToList();
                     var rename = c.Name is not null && c.Name != PlaylistName(row);
                     var members = (c.NewSongs is { Count: > 0 })

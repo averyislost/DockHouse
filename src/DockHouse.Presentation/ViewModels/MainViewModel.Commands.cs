@@ -135,6 +135,7 @@ public sealed partial class MainViewModel
         PlaybackSettingsCommand = new RelayCommand(OpenPlaybackSettings);
         ToggleSmoothScrollingCommand = new RelayCommand(() => SmoothScrolling = !SmoothScrolling);
         ToggleMoveFeaturedArtistsCommand = new RelayCommand(ToggleMoveFeaturedArtists);
+        ToggleLookUpLyricsCommand = new RelayCommand(ToggleLookUpLyrics);
         NextCommand = new RelayCommand(Next);
         PreviousCommand = new RelayCommand(Previous);
         CycleRepeatCommand = new RelayCommand(() => Repeat = Repeat switch { RepeatMode.Off => RepeatMode.All, RepeatMode.All => RepeatMode.One, _ => RepeatMode.Off });
@@ -228,11 +229,13 @@ public sealed partial class MainViewModel
             NowPlayingFocusRequested?.Invoke(this, _nowPlaying.Id);
         });
         CreateLibraryCommands();
+        CreatePlaylistFileCommands();
         CreateAccentCommands();
         CreateDisplayCommands();
         CreatePortholeCommands();
         CreateEqualizerCommands();
         CreateMiniPlayerCommands();
+        CreateLyrics();
         TrackMenuState();
     }
 
@@ -258,6 +261,7 @@ public sealed partial class MainViewModel
         }
         if (next) _queue.PlayNext(ids);
         else _queue.AddToUpNext(ids);
+        if (!ShowUpNext) ShowsLyrics = false;   // the panel opens to show where the songs went
         ShowUpNext = true;
     }
 

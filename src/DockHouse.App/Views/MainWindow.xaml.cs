@@ -975,7 +975,10 @@ public partial class MainWindow : Window
         rename.CommandParameter = playlist;
         var delete = Item("Delete Playlist", _vm.DeletePlaylistCommand);
         delete.CommandParameter = playlist;
+        var export = Item("Export Playlist…", _vm.ExportPlaylistCommand);
+        export.CommandParameter = playlist;
         menu.Items.Add(rename);
+        menu.Items.Add(export);
         menu.Items.Add(delete);
     }
 
@@ -1116,7 +1119,7 @@ public partial class MainWindow : Window
         "Ctrl+F\tSearch (Esc clears)\n" +
         "Ctrl+L\tShow the song that's playing\n" +
         "Ctrl+1 / Ctrl+2\tCover Flow / Browser\n" +
-        "Ctrl+U\tShow or hide Up Next\n" +
+        "Ctrl+U\tShow or hide Up Next / Lyrics\n" +
         "Ctrl+Shift+M\tMini player, on and off\n" +
         "F11\tFull-screen porthole, on and off\n" +
         "Esc\tLeave the mini player or porthole, or close an open tile\n" +

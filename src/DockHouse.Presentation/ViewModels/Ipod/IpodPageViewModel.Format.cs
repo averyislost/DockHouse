@@ -37,6 +37,7 @@ public sealed partial class IpodPageViewModel
             if (_disposed || IsSyncing || value == _choosesOwnFormat) return;
             _choosesOwnFormat = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(MixText));
             RefreshWontFit();
             if (!value && _convertTo != IpodFormatChoice.Alac) ChooseFormat(IpodFormatChoice.Alac);   // saves and plans
             else FormatChanged();
@@ -129,6 +130,15 @@ public sealed partial class IpodPageViewModel
         var text = IpodFormatAdvisor.WontFitText(_formatOptions, _convertTo);
         WontFitText = text is not null && !_choosesOwnFormat ? $"{text} {IpodPageText.ChooseFormatToFit}" : text;
     }
+
+    private IpodMixFacts? _mix;
+    /// <summary>"Your library won't fit, so DockHouse will select about 1,900 of 3,852 songs.", or null.</summary>
+    public string? MixText => _mix is { } mix && _mode == IpodSyncMode.EntireLibrary ? IpodPageText.Mix(mix, _choosesOwnFormat) : null;
+
+    /// <summary>The number of the finished mix this iPod was connected with: the next sync brings a new one. The mix of a sync made since stays, so
+    /// the page can say that everything is up to date.</summary>
+    private int? _doneMix;
+    private bool _doneMixKnown;
 
     /// <summary>Why every format shows the same size (nothing this sync sends depends on it), or null.</summary>
     public string? SameSizeText => IpodFormatAdvisor.SameSizeText(_formatOptions);
@@ -445,13 +455,5 @@ public sealed partial class IpodPageViewModel
                 members[id] = synced.TryGetValue(id, out var list) ? list
                     : _library.GetPlaylistTracks(id).Select(t => t.Id).ToList();
         return IpodFormatRules.For(format, members);
-    }
-
-    /// <summary>The drop-down's sizes for a plan (off the UI thread).</summary>
-    private static IReadOnlyList<IpodFormatOption> OptionsFor(IpodSyncPlan plan, IReadOnlyList<Core.Models.Track> library,
-        IpodLook look, IpodFormatRules rules, IpodDeviceRecord? record, IReadOnlySet<string> unticked)
-    {
-        var (songs, other) = IpodFormatAdvisor.AfterSync(plan, library, look.Snapshot, record, unticked);
-        return IpodFormatAdvisor.Options(songs, rules, look.Snapshot.CapacityBytes, other);
     }
 }

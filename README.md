@@ -61,7 +61,7 @@ If the build fails, `build-log.txt` opens by itself. To update, replace the file
 
 ## Your data and privacy
 
-Your library and settings stay on your PC, in your own Windows user folder. There is no account and no tracking. DockHouse goes online to look up a CD you put in, when you look up album details, a cover, an artist photo or a podcast, and to check and download the shows you subscribe to. Once a week it asks GitHub whether there is a newer version (**Help ▸ Check for Updates Every Week** turns this off). [NOTICE.md](NOTICE.md) lists every service and what is sent.
+Your library and settings stay on your PC, in your own Windows user folder. There is no account and no tracking. DockHouse goes online to look up a CD you put in, when you look up album details, a cover, an artist photo, lyrics or a podcast, and to check and download the shows you subscribe to. Once a week it asks GitHub whether there is a newer version (**Help ▸ Check for Updates Every Week** turns this off). [NOTICE.md](NOTICE.md) lists every service and what is sent.
 
 ## Known limits
 

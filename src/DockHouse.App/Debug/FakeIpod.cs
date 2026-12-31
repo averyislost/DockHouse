@@ -211,8 +211,10 @@ public sealed class FakeIpodWatcher : IIpodWatcher
 /// </summary>
 public sealed class PracticeIpodAccess : IIpodAccess
 {
-    private const long Capacity = 160_041_885_696;
-    private const long OtherBytes = 1_500_000_000;
+    /// <summary>DOCKHOUSE_DEBUG_IPOD_GB=&lt;n&gt; (say 4) makes the practice iPod that size, to see what a library too big for it does.</summary>
+    private static readonly long Capacity =
+        int.TryParse(Environment.GetEnvironmentVariable("DOCKHOUSE_DEBUG_IPOD_GB"), out var gb) && gb > 0 ? gb * 1_000_000_000L : 160_041_885_696;
+    private static readonly long OtherBytes = Math.Min(1_500_000_000, Capacity / 50);
 
     private readonly IpodAccess _inner;
     private readonly bool _syncs = App.PracticeOpen is "ipod-repair" or "ipod-repair-overview";
@@ -257,7 +259,7 @@ public sealed class PracticeIpodAccess : IIpodAccess
             {
                 Root = s.Root, Database = s.Database, Fingerprint = s.Fingerprint, NeedsRecovery = s.NeedsRecovery,
                 HasPendingPlayCounts = s.HasPendingPlayCounts, HeaderTimeZoneOffset = s.HeaderTimeZoneOffset,
-                CapacityBytes = Capacity, FreeBytes = Capacity - look.MusicBytes - OtherBytes, Blocker = s.Blocker, Check = s.Check,
+                CapacityBytes = Capacity, FreeBytes = Math.Max(0, Capacity - look.MusicBytes - OtherBytes), Blocker = s.Blocker, Check = s.Check,
                 PlaysProblem = s.PlaysProblem, OnTheGo = s.OnTheGo, DamagedOnTheGo = s.DamagedOnTheGo,
             },
         };

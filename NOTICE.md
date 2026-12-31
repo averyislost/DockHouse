@@ -46,7 +46,7 @@ The installer puts their licence texts next to `DockHouse.exe`: `NAudio-LICENSE.
 When an audio CD is put in, DockHouse looks it up with numbers worked out from its table of contents, and asks
 for the cover with the ids MusicBrainz answered. Only if you use "Look Up Cover…" (right-click on the cover, or in Get Info) or "Look Up Album Art…" (right-click on an album in
 the library) are the artist and album in that window sent to MusicBrainz too. "Look Up All…" in Library Checkup sends the artist and album of each album it lists,
-only after you click it; song names are compared on your PC and never sent. Nothing else is sent (no account, no drive serial).
+only after you click it; song names are compared on your PC and never sent there. Nothing else about your CDs and albums is sent (no account, no drive serial).
 Every request names the app, its version and its page (<https://github.com/averyislost/DockHouse>), never the person using it. None of these services' code is part of DockHouse.
 
 Artists shows album art. Only when you right-click an artist and use "Choose Artist Photo…" does DockHouse look for photos. It
@@ -54,11 +54,16 @@ sends the artist's name and up to three of their album titles to MusicBrainz, th
 and Wikimedia Commons; if that finds nothing, it searches Wikimedia Commons for the artist's name. A picture you pick with "Choose from File…" isn't sent anywhere. The photo you choose is kept
 in your own Windows user folder; "Use Album Art" deletes it.
 
+Lyrics in your music files are shown without going online. Only when you click "Look Up Lyrics" (or "Look Up" while editing lyrics), for the songs you choose in Library Checkup, or for each playing song without
+lyrics while the Lyrics tab is open if you turn on Edit > Look Up Lyrics Automatically (off at first), is the song's name, artist, album and length sent to LRCLIB. What it finds is saved into that song's file on your PC, and kept with
+its times in your own Windows user folder; while editing, "Remove" takes it out of both, and "Restore" puts back lyrics the file had before. DockHouse comes with no lyrics.
+
 | Service | Use | Terms |
 |---|---|---|
 | MusicBrainz (<https://musicbrainz.org>) | Album, artist and song names; finding an album by name for "Look Up Cover…", "Look Up Album Art…" and "Look Up All…"; finding an artist for a photo | The core data is CC0 (public domain); genres come from its users' tags, which MusicBrainz offers under CC BY-NC-SA 3.0 |
 | Cover Art Archive (<https://coverartarchive.org>) | The front cover | The covers belong to their copyright holders; used under the Cover Art Archive's terms |
 | CUETools Database (<http://db.cuetools.net>) | Checksums that tell whether a song was read perfectly | Its contents are public domain. It is only asked, never sent results; the checksum code is DockHouse's own, written after the rules in CUETools' published source |
+| LRCLIB (<https://lrclib.net>) | Lyrics, with times when it has them | Free to use without an account; it names no licence for the lyrics, which belong to their writers and publishers |
 | Wikidata (<https://www.wikidata.org>) | Which picture shows an artist | CC0 (public domain) |
 | Apple's podcast directory (the public search at `itunes.apple.com`) | Finding a podcast, only when you search in "Add Podcast". It gets the words you type; the small covers in the list come from Apple's servers | Apple's terms for its search service; the shows and their covers belong to their makers |
 | The podcasts you subscribe to (each show's own server) | The show's feed, its cover and the episodes: when you subscribe, check or download, and by itself only for shows with "Download new episodes" on | Belong to their makers |

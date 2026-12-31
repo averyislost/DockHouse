@@ -279,6 +279,7 @@ public sealed class IpodSyncRunner : IIpodSyncRunner
                 {
                     after = IpodSnapshot.Read(ipodRoot);
                     record = BuildRecord(current, currentInput, baseRecord, changes, saved, after);
+                    record.Mix = input.Autofill?.Clone(finished: isLast);
                     NoteCoversLeftOut(saved, current, record, problems);
                     if (saved.SetAside.Count > 0) problems.Add(IpodPageText.PlaylistsSetAside(saved.SetAside.Count));
                     record.ModelNumber = model.Model?.ModelNumber ?? baseRecord?.ModelNumber;
@@ -299,7 +300,7 @@ public sealed class IpodSyncRunner : IIpodSyncRunner
                         if (recordSaved)
                         {
                             progress?.Report(new IpodSyncProgress("Updating plays and ratings", 0, 0, null));
-                            var wroteFiles = ApplyPlaysAndRatings(current, changes, record, baseRecord, identity, problems);
+                            var wroteFiles = ApplyPlaysAndRatings(current, changes, record, baseRecord, identity, problems, input.Autofill is not null);
                             if (wroteFiles)
                             {
                                 try { _records.Save(identity, record); }
@@ -620,9 +621,10 @@ public sealed class IpodSyncRunner : IIpodSyncRunner
     /// changes its size or date, so the record's file facts for those songs are refreshed.
     /// </summary>
     private bool ApplyPlaysAndRatings(IpodSyncPlan plan, IpodChangeSet changes, IpodDeviceRecord record, IpodDeviceRecord? oldRecord,
-        string identity, List<string> problems)
+        string identity, List<string> problems, bool isMix)
     {
-        var removed = changes.Remove.ToHashSet();
+        // A song that leaves because of the mix stays in the library: its plays on the iPod are its last chance to be counted.
+        var removed = isMix ? [] : changes.Remove.ToHashSet();
         var changed = plan.PlaysAndRatings.Where(p => !removed.Contains(p.OnIpod.TrackId)).GroupBy(p => p.Song.Id).Select(g => g.First()).ToList();
         var byId = changed.ToDictionary(p => p.Song.Id);
         var before = changed.Select(p => _library.Get(p.Song.Id)).OfType<Track>()

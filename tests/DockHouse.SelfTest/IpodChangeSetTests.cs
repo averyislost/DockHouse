@@ -210,6 +210,26 @@ public static class IpodChangeSetTests
                 t.True("other playlist deleted in the same save", db.Playlists.All(p => p.PlaylistId != Empty));
             }
 
+            // 4a. New songs at their place among the playlist's own, in every copy of it; a place for each or nothing at all.
+            {
+                var root = MakeIpod();
+                var before = ITunesDbReader.Read(mm).Playlists.First(p => p.Dataset == 3 && p.PlaylistId == Mix).Items.Select(i => i.TrackId).ToList();
+                IpodChangeSet Placed(params int[] at) => new()
+                {
+                    Add = [new IpodSongToAdd(newA, song with { Title = "Placed 1" }, Key: "x"), new IpodSongToAdd(newB, song with { Title = "Placed 2" }, Key: "y")],
+                    Playlists = [new SetIpodPlaylist(Mix, null, null, ["x", "y"]) { NewAt = at }, new CreateIpodPlaylist("made", "Placed Mix", [kept, renamed], ["y"]) { NewAt = [1] }],
+                };
+                t.True("a playlist without a place for each new song is refused", Throws<ArgumentException>(() => IpodLibrarySave.Open(root).Save(Placed(0), guid, pathStart: 0)));
+                var r = TrySave(() => IpodLibrarySave.Open(root).Save(Placed(0, 2), guid, pathStart: 0), out var err);
+                var db = ITunesDbReader.ReadFile(Db(root));
+                var x = db.Tracks.SingleOrDefault(s => s.Title == "Placed 1")?.TrackId ?? 0;
+                var y = db.Tracks.SingleOrDefault(s => s.Title == "Placed 2")?.TrackId ?? 0;
+                uint[] wanted = [x, before[0], y, .. before.Skip(1)];
+                var copies = db.Playlists.Where(p => p.PlaylistId == Mix).ToList();
+                t.True("new songs go to their places in a playlist, in every copy of it", r is not null && copies.Count > 1 && copies.All(p => p.Items.Select(i => i.TrackId).SequenceEqual(wanted)), err);
+                t.True("also in a new playlist", db.Playlists.Where(p => p.Name == "Placed Mix").All(p => p.Items.Select(i => i.TrackId).SequenceEqual([kept, y, renamed])) && db.Playlists.Any(p => p.Name == "Placed Mix"));
+            }
+
             // 4b. Saves never change the opened view: a dry run, or a refused save, then a real save on the same object
             // gives exactly what one save gives (plays merged once, songs added once).
             {

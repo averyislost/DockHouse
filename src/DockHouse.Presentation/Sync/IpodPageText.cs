@@ -66,6 +66,23 @@ public static class IpodPageText
     public static string BigRemoval(int count) =>
         $"This sync removes {count.ToString("N0", CultureInfo.CurrentCulture)} songs from your iPod. Open the Remove line to check them first.";
 
+    /// <summary>The same when they leave for a mix.</summary>
+    public static string BigSwap(int leaving, int coming) =>
+        $"Your library doesn't fit on this iPod, so this sync swaps songs: {N(leaving)} leave to make room for {N(coming)} others. The songs that leave stay in your library.";
+
+    /// <summary>"about 1,900 of 3,852 songs".</summary>
+    public static string AboutSongs(int songs, int of) => $"about {N(songs)} of {TimeFormat.Count(of, "song", "songs")}";
+
+    /// <summary>Under "Entire library" when it doesn't fit (averyislost's words); the Sync window says how they are picked (<see cref="MixHalves"/>).</summary>
+    public static string Mix(IpodMixFacts mix, bool choosesFormat) =>
+        $"Your library won't fit, so DockHouse will select {AboutSongs(mix.Songs, mix.Of)}."
+        + (mix.Better is { } better ? $" In {IpodFormatChoices.Label(better)} all of them would fit." + (choosesFormat ? "" : " " + ChooseFormatToFit) : "");
+
+    /// <summary>In the Sync window when the library doesn't fit (averyislost's words).</summary>
+    public const string MixHalves = "Half are your most played, and half will be randomly selected on every sync.";
+
+    private static string N(int n) => n.ToString("N0", CultureInfo.CurrentCulture);
+
     /// <summary>averyislost's words (Dec 31 2026). "Can be": another program or a person may have deleted the files.</summary>
     public static string ManyMissing(int count) =>
         $"{count.ToString("N0", CultureInfo.CurrentCulture)} songs appear to be missing from this iPod. This can be a warning sign of disk failure. Select them under Repairs if you want to copy them again.";

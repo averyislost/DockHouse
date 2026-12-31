@@ -52,6 +52,9 @@ public sealed record IpodSyncInput(
     /// <summary>Keys the person ticked that the planner would otherwise leave unticked (removals held back when most
     /// synced songs left the library). A key that is also in <see cref="Unticked"/> stays unticked.</summary>
     public IReadOnlySet<string> Ticked { get; init; } = new HashSet<string>();
+    /// <summary>The library doesn't fit and <see cref="Chosen"/> is this mix (<see cref="IpodAutofill"/>): the other library songs leave the iPod.
+    /// Saved into the record by the runner.</summary>
+    public IpodMix? Autofill { get; init; }
     /// <summary>The page's current selection, saved into the record by the runner. Null = keep the record's.</summary>
     public IpodSelection? Selection { get; init; }
     /// <summary>The page's "Eject when done", saved into the record by the runner. Null = keep the record's.</summary>

@@ -38,6 +38,9 @@ public sealed class CdImportServices : IDisposable
     /// <summary>Look Up All, likewise.</summary>
     public IAlbumLookup? Albums { get; private init; }
 
+    /// <summary>The Lyrics tab's look-up, likewise.</summary>
+    public Lyrics.ILyricsLookup? Lyrics { get; private init; }
+
     private IReadOnlyList<IDisposable> _owned = [];
 
     /// <summary>The app's own: the real look-ups, all through one connection handler.</summary>
@@ -56,6 +59,7 @@ public sealed class CdImportServices : IDisposable
         var covers = new CoverArtClient(handler);
         var ctdb = new CtdbClient(handler);
         var wikimedia = new WikimediaClient(handler);
+        var lyrics = new Lyrics.LrclibClient(handler);
         return new CdImportServices
         {
             Releases = releases,
@@ -71,7 +75,8 @@ public sealed class CdImportServices : IDisposable
             Playback = playback ?? new(),
             ArtistPhotos = new ArtistPhotoFinder(releases, wikimedia),
             Albums = new AlbumLookup(releases, covers),
-            _owned = [releases, covers, ctdb, wikimedia, handler],
+            Lyrics = lyrics,
+            _owned = [releases, covers, ctdb, wikimedia, lyrics, handler],
         };
     }
 

@@ -161,10 +161,13 @@ public static class IpodTests
         RecycleBinTests.Run(t);
         PaneLayoutTests.Run(t);   // not iPod, but part of the everyday `-- --ipod` run
         PracticeModeTests.Run(t);
+        ScreenFileTests.Run(t);          // nothing a window needs is missing
         MenuStateTests.Run(t);
         DataFolderTests.Run(t);          // the data folder of 0.7.0 and earlier gets its new name
         SavedFilesTests.Run(t);          // files saved by earlier versions still open
         PlaylistWordsTests.RunAsync(t).GetAwaiter().GetResult();   // playlists from a description
+        PlaylistFileTests.RunAsync(t).GetAwaiter().GetResult();   // playlist files (.m3u8)
+        LyricsTests.RunAsync(t).GetAwaiter().GetResult();   // the Lyrics tab
         SongFileTests.Run(t);            // Apple Lossless files Windows refuses
         FinishingTouchesTests.Run(t);   // the list fits the window, the counts agree, empty lists, missing covers
         SmoothScrollingTests.Run(t);
@@ -191,6 +194,8 @@ public static class IpodTests
         IpodModelSaveTests.Run(t);
         IpodNanoTests.Run(t);
         IpodModelSyncTests.Run(t, dir);
+        IpodAutofillTests.RunAsync(t, dir).GetAwaiter().GetResult();   // a library bigger than the iPod
+        IpodLyricsSyncTests.Run(t, dir);   // lyrics put into files reach the iPod
         IpodDescriptionTests.Run(t);
         IpodPictureTests.Run(t);
         IpodFinishTests.Run(t);          // the picture in the iPod's own colour

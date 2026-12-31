@@ -181,6 +181,7 @@ public partial class App : Application
             _viewModel.AttachArtistPhotos(new Practice.DrawnPhotos(Dispatcher), new ArtistPhotoStore(Path.Combine(_debugFolder!, "ArtistPhotos")), (what, e) => Log.Error(what, e));
             _viewModel.AttachCoverSearch(PracticeCd.MadeUpCovers(TimeSpan.FromMilliseconds(600)), (what, e) => Log.Error(what, e));
             _viewModel.AttachAlbumLookup(new Practice.PracticeAlbums());
+            _viewModel.AttachLyrics(new Practice.PracticeLyrics(), new Presentation.Lyrics.LyricsStore(Path.Combine(_debugFolder!, "Lyrics")), (what, e) => Log.Error(what, e));
             // Podcasts there are made up too: nothing goes online, episodes go to this run's temp folder.
             settings.PodcastFolder = Path.Combine(_debugFolder!, "podcasts");
             AttachPodcasts(new Practice.PracticePodcasts(Dispatcher), _debugFolder!, settings, () => settingsStore.Save(settings));
@@ -221,6 +222,7 @@ public partial class App : Application
             _viewModel.AttachArtistPhotos(cds.ArtistPhotos!, new ArtistPhotoStore(Path.Combine(DataFolder, "ArtistPhotos")), (what, e) => Log.Error(what, e));
             _viewModel.AttachCoverSearch(cds.CoverSearch, (what, e) => Log.Error(what, e));
             _viewModel.AttachAlbumLookup(cds.Albums!);
+            _viewModel.AttachLyrics(cds.Lyrics!, new Presentation.Lyrics.LyricsStore(Path.Combine(DataFolder, "Lyrics")), (what, e) => Log.Error(what, e));
             AttachPodcasts(new Presentation.Podcasts.PodcastClient(), DataFolder, settings, () => settingsStore.Save(settings));
             var cdWatcher = new CdWatcher();
             _cdWatcher = cdWatcher;

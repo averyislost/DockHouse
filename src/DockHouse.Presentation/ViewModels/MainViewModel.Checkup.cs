@@ -36,7 +36,7 @@ public sealed partial class MainViewModel
             GetInfo: GetInfoAsync,
             LookUpCover: _coverSearch is null ? null : songs => LookUpAlbumArtAsync(songs.ToList()),
             ChooseCover: songs => ChooseAlbumArtAsync(songs.ToList()),
-            Remove: RemoveFromLibraryAsync) { LookUpAll = _albumLookup is null ? null : LookUpAllAsync, MoveGuests = MoveGuestsAsync };
+            Remove: RemoveFromLibraryAsync) { LookUpAll = _albumLookup is null ? null : LookUpAllAsync, MoveGuests = MoveGuestsAsync, Lyrics = _lyricsBulk, LookUpLyrics = LookUpMissingLyrics };
         using var checkup = new LibraryCheckupViewModel(_library, _ui, CheckupIgnored, tools, isScanning: () => _isScanning);
         void OnChanged(object? s, System.ComponentModel.PropertyChangedEventArgs e)
         {

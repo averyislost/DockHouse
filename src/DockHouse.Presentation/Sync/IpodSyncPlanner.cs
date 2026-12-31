@@ -413,6 +413,7 @@ public static partial class IpodSyncPlanner
         /// a song that isn't chosen (only possible in "Selected" mode) is left alone: not linked (that would remove it on an
         /// unconfirmed match) and not listed in Review, because the song is in the library, just not picked for this iPod. Only
         /// a song the first connection found and showed ticked (<see cref="IpodSelection.FoundOnIpod"/>) is removed: it was unticked.
+        /// With a mix (<see cref="IpodSyncInput.Autofill"/>) it is removed too: it was counted among the songs to pick from.
         /// Songs not in the library and songs with more than one possible match go to Review, except songs whose earlier
         /// link is gone ("Entire library" mode) and that have no possible match at all, which are removed.
         /// </summary>
@@ -428,7 +429,7 @@ public static partial class IpodSyncPlanner
                     Link(song.DbTrackId, track.Id, null);
                     if (GoneRecord.TryGetValue(song.DbTrackId, out var old)) RelinkedFrom[song.DbTrackId] = old;
                 }
-                else if (found.Contains(song.DbTrackId)) RemoveSong(song);
+                else if (found.Contains(song.DbTrackId) || In.Autofill is not null) RemoveSong(song);
             // A gone link with more than one possible match isn't removed: it goes to Review like other unsure songs.
             RemoveGoneLinks(result.Ambiguous.Select(a => a.Ipod.DbTrackId).ToHashSet());
             var order = ipod.Select((p, i) => (p.DbTrackId, i)).ToDictionary(x => x.DbTrackId, x => x.i);

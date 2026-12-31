@@ -136,8 +136,8 @@ public static class IpodChangeSetBuilder
     private static byte[]? NonEmpty(byte[]? bytes) => bytes is { Length: > 0 } ? bytes : null;
 
     /// <summary>
-    /// Create / set / delete. Members already on the iPod go first (in library order), then songs added in this save
-    /// (the save can only append new songs); the next sync puts them in library order if that differs.
+    /// Create / set / delete. All in library order: <c>NewAt</c> says where the songs added in this save go among those
+    /// already on the iPod.
     /// </summary>
     private static List<IpodPlaylistChange> Playlists(IpodSyncPlan plan, IReadOnlyDictionary<string, long> addKeys, HashSet<uint> removing)
     {
@@ -151,15 +151,20 @@ public static class IpodChangeSetBuilder
             }
             var existing = new List<uint>();
             var added = new List<string>();
+            var places = new List<int>();
             foreach (var id in p.MemberTrackIds)
             {
-                if (addKeys.ContainsKey(AddKey(id))) added.Add(AddKey(id));
+                if (addKeys.ContainsKey(AddKey(id)))
+                {
+                    places.Add(existing.Count + added.Count);
+                    added.Add(AddKey(id));
+                }
                 else if (plan.OnIpod.TryGetValue(id, out var onIpod) && !removing.Contains(onIpod.TrackId)) existing.Add(onIpod.TrackId);
             }
             if (p.Action == IpodPlaylistAction.Create)
-                result.Add(new CreateIpodPlaylist(PlaylistKey(p.Library!.Id), p.Name, existing, added));
+                result.Add(new CreateIpodPlaylist(PlaylistKey(p.Library!.Id), p.Name, existing, added) { NewAt = places });
             else if (p.IpodPlaylistId is { } ipodId)
-                result.Add(new SetIpodPlaylist(ipodId, p.Name, existing, added));
+                result.Add(new SetIpodPlaylist(ipodId, p.Name, existing, added) { NewAt = places });
         }
         return result;
     }
