@@ -8,42 +8,76 @@
         Background="{DynamicResource ContentBackground}"
         Foreground="{DynamicResource TextBrush}" UseLayoutRounding="True"
         FontFamily="{StaticResource UiFont}" FontSize="13" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale">
-    <!-- Erase… on the iPod page (layout only; IpodEraseViewModel holds the logic). Nothing happens until Erase now, which needs the tick. -->
+    <!-- Erase… on the iPod page (layout only; IpodEraseViewModel holds the logic). Nothing happens until Erase now; Enter and Esc are Cancel. -->
     <Window.Resources>
         <conv:NotEmptyToVisibilityConverter x:Key="NotEmptyToVis" />
+        <!-- A choice as a card: the whole card can be clicked, and the chosen one is outlined in the accent colour. Its Tag is the size. -->
+        <Style x:Key="ChoiceCard" TargetType="RadioButton" BasedOn="{StaticResource {x:Type RadioButton}}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Frame" CornerRadius="10" BorderThickness="1.5" BorderBrush="{DynamicResource BorderBrush}" Background="Transparent" Padding="14,12">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid Width="18" Height="18" VerticalAlignment="Center">
+                                    <Ellipse x:Name="Ring" Fill="{DynamicResource InputBackground}" Stroke="{DynamicResource BorderStrong}" StrokeThickness="1.5" />
+                                    <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+                                </Grid>
+                                <ContentPresenter Grid.Column="1" Margin="14,0" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="{TemplateBinding Tag}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource BorderStrong}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="Frame" Property="Background" Value="{DynamicResource SelectionBackground}" />
+                                <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="ChoiceTitle" TargetType="TextBlock">
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="FontSize" Value="14" />
         </Style>
-        <Style x:Key="ChoiceDetail" TargetType="TextBlock">
+        <Style x:Key="ChoiceLine" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
             <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Margin" Value="0,3,0,0" />
+            <Setter Property="Margin" Value="0,2,0,0" />
         </Style>
     </Window.Resources>
 
     <StackPanel Margin="24,20,24,18">
         <TextBlock Text="{Binding Title, Mode=OneWay}" FontSize="20" FontWeight="SemiBold" />
-        <TextBlock Text="{Binding Name, StringFormat='What should be deleted from “{0}”?', Mode=OneWay}" TextWrapping="Wrap" Margin="0,4,0,16" />
+        <TextBlock Text="{Binding Name, StringFormat='What should be deleted from “{0}”?', Mode=OneWay}" TextWrapping="Wrap" Margin="0,4,0,18" />
 
-        <RadioButton GroupName="EraseKind" IsChecked="{Binding IsMedia}" VerticalContentAlignment="Top" AutomationProperties.Name="{x:Static sync:IpodEraseText.MediaTitle}"
-                     AutomationProperties.HelpText="{Binding MediaCount}" Margin="0,0,0,14">
-            <StackPanel Margin="4,0,0,0">
+        <RadioButton Style="{StaticResource ChoiceCard}" GroupName="EraseKind" IsChecked="{Binding IsMedia}" Tag="{Binding MediaSize}" Margin="0,0,0,10"
+                     AutomationProperties.Name="{x:Static sync:IpodEraseText.MediaTitle}" AutomationProperties.HelpText="{Binding MediaLine}">
+            <StackPanel>
                 <TextBlock Text="{x:Static sync:IpodEraseText.MediaTitle}" Style="{StaticResource ChoiceTitle}" />
-                <TextBlock Text="{x:Static sync:IpodEraseText.MediaDetail}" Style="{StaticResource ChoiceDetail}" />
-                <TextBlock Text="{Binding MediaCount}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                <TextBlock Text="{Binding MediaLine}" Style="{StaticResource ChoiceLine}" />
             </StackPanel>
         </RadioButton>
-        <RadioButton GroupName="EraseKind" IsChecked="{Binding IsEverything}" VerticalContentAlignment="Top" AutomationProperties.Name="{x:Static sync:IpodEraseText.EverythingTitle}"
-                     AutomationProperties.HelpText="{Binding OtherCount}" Margin="0,0,0,16">
-            <StackPanel Margin="4,0,0,0">
+        <RadioButton Style="{StaticResource ChoiceCard}" GroupName="EraseKind" IsChecked="{Binding IsEverything}" Tag="{Binding EverythingSize}" Margin="0,0,0,18"
+                     ToolTip="{Binding OtherNames}"
+                     AutomationProperties.Name="{x:Static sync:IpodEraseText.EverythingTitle}" AutomationProperties.HelpText="{Binding EverythingLine}">
+            <StackPanel>
                 <TextBlock Text="{x:Static sync:IpodEraseText.EverythingTitle}" Style="{StaticResource ChoiceTitle}" />
-                <TextBlock Text="{x:Static sync:IpodEraseText.EverythingDetail}" Style="{StaticResource ChoiceDetail}" />
-                <TextBlock Text="{Binding OtherCount}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                <TextBlock Text="{Binding EverythingLine}" Style="{StaticResource ChoiceLine}" />
             </StackPanel>
         </RadioButton>
 
-        <Border Background="{DynamicResource NoticeBackground}" CornerRadius="8" Padding="14,8" Margin="0,0,0,12"
+        <Border Background="{DynamicResource NoticeBackground}" CornerRadius="8" Padding="14,8" Margin="0,0,0,16"
                 Visibility="{Binding Warnings.Count, Converter={StaticResource NotEmptyToVis}}">
             <ItemsControl ItemsSource="{Binding Warnings}" Focusable="False">
                 <ItemsControl.ItemTemplate>
@@ -57,16 +91,26 @@
         <ItemsControl ItemsSource="{Binding Notes}" Focusable="False">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <TextBlock Text="{Binding}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,2" />
+                    <DockPanel Margin="0,3">
+                        <Path DockPanel.Dock="Left" Data="M0,4 L3.5,7.5 L10,0.5" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.8" StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="11" Height="9" VerticalAlignment="Top" Margin="3,5,11,0" />
+                        <TextBlock Text="{Binding}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" />
+                    </DockPanel>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <CheckBox Content="{x:Static sync:IpodEraseText.Understood}" IsChecked="{Binding Understood}" HorizontalAlignment="Left" Margin="0,16,0,0" />
-
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-            <Button Style="{StaticResource RaisedButton}" Content="Cancel" IsCancel="True" IsDefault="True" MinWidth="88" Margin="0,0,10,0" />
-            <Button Style="{StaticResource AccentButton}" Content="Erase now" Command="{Binding ConfirmCommand}" MinWidth="104" />
-        </StackPanel>
+        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Margin="0,16,0,0" Padding="0,16,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{x:Static sync:IpodEraseText.CantBeUndone}" Foreground="{DynamicResource TextMuted}" FontSize="14" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Style="{StaticResource RaisedButton}" Content="Cancel" IsCancel="True" IsDefault="True" MinWidth="104" Margin="10,0" />
+                <Button Grid.Column="2" Style="{StaticResource AccentButton}" Content="Erase now" Command="{Binding ConfirmCommand}" MinWidth="104" />
+            </Grid>
+        </Border>
     </StackPanel>
 </Window>

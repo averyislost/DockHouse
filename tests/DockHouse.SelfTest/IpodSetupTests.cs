@@ -280,19 +280,18 @@ public static class IpodSetupTests
     {
         var disk = new IpodDiskContents { Media = [new("iPod_Control/Music/F00/A.mp3", 1024), new("iPod_Control/Artwork/ArtworkDB", 1024)], Other = [new("Photos/a", 5), new("photos/b", 5), new("iPod_Control/x", 1)] };
         var window = new Presentation.ViewModels.IpodEraseViewModel("iPod", disk, 3, unsyncedPlays: true, hasRockbox: true);
-        t.True("window: music and media to begin with, and the button is off", window.IsMedia && !window.IsEverything && !window.ConfirmCommand.CanExecute(null));
-        t.Equal("window: what music and media deletes", "Deletes 1 song or video, 2 KB with covers.", window.MediaCount);
-        t.Equal("window: what a full wipe deletes too", "Also deletes 3 other files (11 bytes): Photos.", window.OtherCount);
+        t.True("window: music and media to begin with, and nothing accepted yet", window.IsMedia && !window.IsEverything && !window.Accepted && window.ConfirmCommand.CanExecute(null));
+        t.Equal("window: what music and media deletes", "1 song or video, playlists and covers|2 KB", window.MediaLine + "|" + window.MediaSize);
+        t.Equal("window: what a full wipe deletes", "All of the above, plus photos, contacts, notes, games and your own files (3 files)", window.EverythingLine);
+        t.Equal("window: the full wipe's size is everything together", DockHouse.Core.Util.TimeFormat.Size(2048 + 11), window.EverythingSize);
+        t.Equal("window: the other folders are named in the tooltip", "Other files: Photos", window.OtherNames);
+        var bare = new Presentation.ViewModels.IpodEraseViewModel("iPod", new IpodDiskContents { Media = [], Other = [] }, 0, false, false);
+        t.True("window: an empty iPod", bare is { MediaLine: "Nothing to delete", OtherNames: null, Warnings.Count: 0 } && bare.EverythingLine.Contains("no other files"));
         t.True("window: songs only the iPod has and unsynced plays are warned about", window.Warnings.Count == 2 && window.Warnings[0].StartsWith("3 items on this iPod aren't") && window.Notes.Contains(IpodEraseText.RockboxNote));
-        window.ConfirmCommand.Execute(null);
-        t.True("window: nothing without the tick", !window.Accepted && !window.IsClosed);
-        window.Understood = true;
-        t.True("window: ticked, it can go", window.ConfirmCommand.CanExecute(null));
         window.IsEverything = true;
-        t.True("window: another choice takes the tick away", window is { Understood: false, Kind: IpodEraseKind.Everything, IsMedia: false } && !window.ConfirmCommand.CanExecute(null));
-        window.Understood = true;
+        t.True("window: the other choice", window is { Kind: IpodEraseKind.Everything, IsMedia: false, Accepted: false, IsClosed: false });
         window.ConfirmCommand.Execute(null);
-        t.True("window: accepted and closed", window.Accepted && window.IsClosed);
+        t.True("window: accepted and closed", window.Accepted && window.IsClosed && !window.ConfirmCommand.CanExecute(null));
         t.True("window: without a song list it says so", new Presentation.ViewModels.IpodEraseViewModel("iPod", disk, null, false, false) is { Warnings: [IpodEraseText.UnknownSongs], Notes: [IpodEraseText.SoftwareNote] });
     }
 
@@ -319,7 +318,7 @@ public static class IpodSetupTests
         await TestPage.LoadAsync(second);
         t.True("page, songs but no list: offers to erase instead", second is { NeedsSetup: true, ShowsSetUp: false, ShowsEraseInSetup: true } && !second.SetUpCommand.CanExecute(null) && second.EraseCommand.CanExecute(null)
             && second.LoadProblem == IpodEraseText.Leftovers);
-        ui.OnIpodErase = w => { w.Understood = true; w.ConfirmCommand.Execute(null); };
+        ui.OnIpodErase = w => { w.ConfirmCommand.Execute(null); };
         await second.EraseAsync();
         await second.WhenIdleAsync();
         t.True("page, songs but no list: erased, and ready to sync", second is { NeedsSetup: false, CanSync: true }, second.LoadProblem ?? second.SyncOffReason);
@@ -342,7 +341,7 @@ public static class IpodSetupTests
         await page.EraseAsync();
         t.True("page: Cancel changes nothing", ui.Erases.Count == 1 && TreeHash(r.Root) == before && page.ResultText is null);
         t.True("page: the window counts what the library doesn't have", ui.Erases[0].Warnings.Any(w => w.StartsWith("9 items on this iPod aren't")), string.Join("|", ui.Erases[0].Warnings));
-        ui.OnIpodErase = w => { w.IsEverything = true; w.Understood = true; w.ConfirmCommand.Execute(null); };
+        ui.OnIpodErase = w => { w.IsEverything = true; w.ConfirmCommand.Execute(null); };
         await page.EraseAsync();
         await page.WhenIdleAsync();
         t.True("page: erased, the page shows an empty iPod that can be synced", page is { ResultIsProblem: false, CanSync: true, IsSyncing: false } && page.ResultText!.StartsWith("Your iPod was erased (") && NoMedia(r) && Gone(r, Own),

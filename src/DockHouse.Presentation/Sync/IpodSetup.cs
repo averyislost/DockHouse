@@ -168,14 +168,12 @@ public static class IpodEraseText
     public const string Stopped = "Stopped. The iPod's song list is empty, but some files weren't deleted yet. Choose Erase… again to delete the rest.";
 
     public const string MediaTitle = "Music and media";
-    public const string MediaDetail = "Deletes all songs, videos, podcasts, audiobooks, playlists and covers. Photos, contacts, notes, games and other files stay.";
     public const string EverythingTitle = "Everything (full wipe)";
-    public const string EverythingDetail = "Also deletes photos, contacts, calendars, notes, games and any files of your own on the iPod.";
-    public const string Understood = "I understand that this can't be undone";
-    public const string BackupNote = "DockHouse first makes a backup of the song list on this PC. It doesn't hold the songs themselves.";
-    public const string SoftwareNote = "The iPod's own software isn't touched, and your DockHouse library stays as it is.";
-    public const string UnsyncedPlays = "Plays and ratings made on the iPod since its last sync will be lost. To keep them, cancel and sync first.";
-    public const string UnknownSongs = "The iPod's song list is missing, so DockHouse can't tell whether these songs are in your library.";
+    public const string CantBeUndone = "This action cannot be undone";
+    public const string BackupNote = "The song list is backed up to this PC first (not the songs).";
+    public const string SoftwareNote = "The iPod's own software and your DockHouse library aren't touched.";
+    public const string UnsyncedPlays = "Plays and ratings since the last sync will be lost. To keep them, sync first.";
+    public const string UnknownSongs = "The song list is missing, so DockHouse can't tell whether these songs are in your library.";
     public const string RockboxNote = "Rockbox stays on the iPod.";
 
     /// <summary>No song list, and DockHouse can't make one.</summary>
@@ -189,23 +187,23 @@ public static class IpodEraseText
 
     public static string NotDeleted(int files) => TimeFormat.Count(files, "file", "files") + " couldn't be deleted:";
 
-    /// <summary>"812 songs and videos, 5.4 GB"</summary>
-    public static string MediaCount(IpodDiskContents disk) =>
-        disk.Media.Count == 0 ? "There is nothing to delete."
-        : $"Deletes {TimeFormat.Count(disk.MediaFiles.Count(), "song or video", "songs and videos")}, {TimeFormat.Size(disk.Media.Sum(f => f.Bytes))} with covers.";
+    /// <summary>"1,110 songs and videos, playlists and covers"</summary>
+    public static string MediaLine(IpodDiskContents disk) =>
+        disk.Media.Count == 0 ? "Nothing to delete" : TimeFormat.Count(disk.MediaFiles.Count(), "song or video", "songs and videos") + ", playlists and covers";
 
-    /// <summary>"Also 214 other files (1.2 GB), in: Photos, Notes, My Documents."</summary>
-    public static string OtherCount(IpodDiskContents disk)
+    /// <summary>"All of the above, plus photos, contacts, notes, games and your own files (28 files)"</summary>
+    public static string EverythingLine(IpodDiskContents disk) =>
+        disk.Other.Count == 0 ? "All of the above. There are no other files on this iPod."
+        : $"All of the above, plus photos, contacts, notes, games and your own files ({TimeFormat.Count(disk.Other.Count, "file", "files")})";
+
+    /// <summary>The tooltip of the full wipe: "Other files are in: Photos, Notes, My Documents". Null = none in sight.</summary>
+    public static string? OtherNames(IpodDiskContents disk)
     {
-        if (disk.Other.Count == 0) return "There are no other files on this iPod.";
         var names = disk.Other.Where(f => !f.Path.StartsWith("iPod_Control/", StringComparison.OrdinalIgnoreCase)).Select(f => f.Path.Split('/')[0])
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var shown = names.Take(6).ToList();
-        return $"Also deletes {TimeFormat.Count(disk.Other.Count, "other file", "other files")} ({TimeFormat.Size(disk.Other.Sum(f => f.Bytes))})"
-            + (names.Count == 0 ? "." : $": {string.Join(", ", shown)}{(names.Count > shown.Count ? $" and {names.Count - shown.Count:N0} more" : "")}.");
+        return names.Count == 0 ? null : "Other files: " + string.Join(", ", names.Take(10)) + (names.Count > 10 ? $" and {names.Count - 10:N0} more" : "");
     }
 
     public static string NotInLibrary(int count) =>
-        $"{TimeFormat.Count(count, "item", "items")} on this iPod {(count == 1 ? "isn't" : "aren't")} in your DockHouse library and will be gone for good. "
-        + "To keep songs, cancel and import them from the On This iPod tab first.";
+        $"{TimeFormat.Count(count, "item", "items")} on this iPod {(count == 1 ? "isn't" : "aren't")} in your library and will be gone for good. To keep songs, import them first.";
 }

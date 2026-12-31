@@ -1,3 +1,4 @@
+using DockHouse.Core.Util;
 using DockHouse.IPod.Device;
 using DockHouse.Presentation.Mvvm;
 using DockHouse.Presentation.Sync;
@@ -5,8 +6,7 @@ using DockHouse.Presentation.Sync;
 namespace DockHouse.Presentation.ViewModels;
 
 /// <summary>
-/// The window that Erase… opens: music and media only, or everything; what each deletes; and a tick box that must be ticked before
-/// Erase now can be pressed. Changing the choice takes the tick away again. UI thread only.
+/// The window that Erase… opens: music and media only, or everything; what each deletes; and Erase now. UI thread only.
 /// </summary>
 public sealed class IpodEraseViewModel : ObservableObject
 {
@@ -15,22 +15,31 @@ public sealed class IpodEraseViewModel : ObservableObject
     {
         Title = IpodEraseText.EraseTitle;
         Name = ipodName;
-        MediaCount = IpodEraseText.MediaCount(disk);
-        OtherCount = IpodEraseText.OtherCount(disk);
+        var media = disk.Media.Sum(f => f.Bytes);
+        MediaSize = TimeFormat.Size(media);
+        EverythingSize = TimeFormat.Size(media + disk.Other.Sum(f => f.Bytes));
+        MediaLine = IpodEraseText.MediaLine(disk);
+        EverythingLine = IpodEraseText.EverythingLine(disk);
+        OtherNames = IpodEraseText.OtherNames(disk);
         var warnings = new List<string>();
         if (notInLibrary is null) { if (disk.MediaFiles.Any()) warnings.Add(IpodEraseText.UnknownSongs); }
         else if (notInLibrary > 0) warnings.Add(IpodEraseText.NotInLibrary(notInLibrary.Value));
         if (unsyncedPlays) warnings.Add(IpodEraseText.UnsyncedPlays);
         Warnings = warnings;
         Notes = [.. notInLibrary is null ? Array.Empty<string>() : [IpodEraseText.BackupNote], IpodEraseText.SoftwareNote, .. hasRockbox ? new[] { IpodEraseText.RockboxNote } : []];
-        ConfirmCommand = new RelayCommand(Confirm, () => Understood && !IsClosed);
+        ConfirmCommand = new RelayCommand(Confirm, () => !IsClosed);
     }
 
     public string Title { get; }
     /// <summary>The iPod's name, so it is clear which one.</summary>
     public string Name { get; }
-    public string MediaCount { get; }
-    public string OtherCount { get; }
+    /// <summary>How much each choice deletes in all.</summary>
+    public string MediaSize { get; }
+    public string EverythingSize { get; }
+    public string MediaLine { get; }
+    public string EverythingLine { get; }
+    /// <summary>Tooltip of the full wipe, or null.</summary>
+    public string? OtherNames { get; }
     public IReadOnlyList<string> Warnings { get; }
     public IReadOnlyList<string> Notes { get; }
 
@@ -46,14 +55,6 @@ public sealed class IpodEraseViewModel : ObservableObject
         _kind = kind;
         OnPropertyChanged(nameof(IsMedia));
         OnPropertyChanged(nameof(IsEverything));
-        Understood = false;
-    }
-
-    private bool _understood;
-    public bool Understood
-    {
-        get => _understood;
-        set { if (Set(ref _understood, value)) ConfirmCommand.RaiseCanExecuteChanged(); }
     }
 
     public RelayCommand ConfirmCommand { get; }
@@ -65,7 +66,7 @@ public sealed class IpodEraseViewModel : ObservableObject
 
     private void Confirm()
     {
-        if (IsClosed || !Understood) return;
+        if (IsClosed) return;
         Accepted = true;
         Close();
     }
