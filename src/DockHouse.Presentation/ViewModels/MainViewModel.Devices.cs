@@ -246,6 +246,9 @@ public sealed partial class MainViewModel
             if (work.Contains(IpodWork.Restore)
                 && !_ui.Confirm("Stop the restore?", "DockHouse is restoring your iPod's song list. Stop at the next safe point and close DockHouse? Nothing half-written is left on the iPod."))
                 return false;
+            if (work.Contains(IpodWork.Erase)
+                && !_ui.Confirm("Stop erasing?", "DockHouse is erasing your iPod. Stop and close DockHouse? Songs already deleted can't be brought back. You can erase it again later to delete the rest."))
+                return false;
             if (work.Contains(IpodWork.Import)
                 && !_ui.Confirm("Stop the import?", "DockHouse is importing from your iPod. Stop and close DockHouse? Songs already copied stay in your library."))
                 return false;

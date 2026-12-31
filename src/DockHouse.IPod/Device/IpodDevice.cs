@@ -17,7 +17,7 @@ public sealed partial class IpodDevice
 
     private IpodDevice(string root, string? label) { Root = root; VolumeLabel = label; }
 
-    /// <summary>Every ready drive that has an iPod's song list. CD drives are left alone.</summary>
+    /// <summary>Every ready drive that is an iPod, also one without a song list yet (see <see cref="Find"/>). CD drives are left alone.</summary>
     public static IReadOnlyList<IpodDevice> FindAll()
     {
         var found = new List<IpodDevice>();
@@ -27,7 +27,7 @@ public sealed partial class IpodDevice
             {
                 // The type first: it comes from Windows alone, while IsReady and the label go to the disc.
                 if (!MayBeIpod(drive.DriveType) || !drive.IsReady) continue;
-                if (TryOpen(drive.RootDirectory.FullName, drive.VolumeLabel) is { } d) found.Add(d);
+                if (Find(drive.RootDirectory.FullName, drive.VolumeLabel) is { } d) found.Add(d);
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
@@ -39,7 +39,15 @@ public sealed partial class IpodDevice
     /// ready wakes it, and would get in the way of a CD that is being imported.</summary>
     public static bool MayBeIpod(DriveType type) => type != DriveType.CDRom;
 
-    /// <summary>Open a folder laid out like an iPod (a real drive root, or a backup copy).</summary>
+    /// <summary>
+    /// The iPod on a drive: by its song list, else by its iPod_Control folder, else by what Windows says the disk is. A restored iPod
+    /// has no song list until a program makes one, and must still be shown (a tester's 4th generation, Dec 31 2026).
+    /// </summary>
+    /// <param name="isIpodDisk">Tests pass a fake; null = <see cref="IpodDisk.IsIpod(string)"/>.</param>
+    public static IpodDevice? Find(string root, string? label = null, Func<string, bool>? isIpodDisk = null) =>
+        TryOpen(root, label) ?? (Directory.Exists(Path.Combine(root, "iPod_Control")) || (isIpodDisk ?? IpodDisk.IsIpod)(root) ? new IpodDevice(root, label) : null);
+
+    /// <summary>Open a folder laid out like an iPod, with a song list (a real drive root, or a backup copy).</summary>
     public static IpodDevice? TryOpen(string root, string? label = null) =>
         File.Exists(IpodSongList.PathOn(root)) ? new IpodDevice(root, label) : null;
 

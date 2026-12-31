@@ -117,6 +117,7 @@ internal sealed class WrappedAccess(IIpodAccess inner) : IIpodAccess
     public string? CoverHash(DockHouse.Core.Models.Track track) => inner.CoverHash(track);
     public bool IsPresent(string root) => inner.IsPresent(root);
     public IIpodBackups? Backups => inner.Backups;
+    public IIpodSetup? Setup => inner.Setup;
 
     /// <summary>The same snapshot with a different amount of free space.</summary>
     public static IpodLook WithFree(IpodLook look, long free) => look with
@@ -216,9 +217,9 @@ internal static class TestAccess
 {
     /// <summary>A real IpodAccess over a rig's fake iPod and record store, with the given runner and a fake eject
     /// that records calls in <paramref name="ejects"/> and returns <paramref name="ejectAnswer"/>.</summary>
-    public static IpodAccess For(IpodSyncRunnerTests.Rig rig, IIpodSyncRunner runner, List<string> ejects, string? ejectAnswer = null, IpodBackups? backups = null) =>
+    public static IpodAccess For(IpodSyncRunnerTests.Rig rig, IIpodSyncRunner runner, List<string> ejects, string? ejectAnswer = null, IpodBackups? backups = null, IpodSetup? setup = null) =>
         new(rig.Records, runner, _ => new IpodGuid(IpodSyncRunnerTests.GuidHex, "test", GuidCheck.Unchecked), _ => TestModels.Classic,
-            root => { ejects.Add(root); return ejectAnswer; }, Remover(rig), backups);
+            root => { ejects.Add(root); return ejectAnswer; }, Remover(rig), backups, setup);
 
     public static IpodBackups Backups(IpodSyncRunnerTests.Rig rig, DockHouse.IPod.Models.IpodModelResult? model = null) =>
         new(rig.Library, rig.Records, _ => new IpodGuid(IpodSyncRunnerTests.GuidHex, "test", GuidCheck.Unchecked), _ => model ?? TestModels.Classic, rig.BackupRoot);

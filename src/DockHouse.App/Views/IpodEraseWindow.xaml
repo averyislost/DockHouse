@@ -1,0 +1,72 @@
+<Window x:Class="DockHouse.App.Views.IpodEraseWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:conv="clr-namespace:DockHouse.App.Converters"
+        xmlns:sync="clr-namespace:DockHouse.Presentation.Sync;assembly=DockHouse.Presentation"
+        Title="{Binding Title, Mode=OneWay}" Width="560" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource ContentBackground}"
+        Foreground="{DynamicResource TextBrush}" UseLayoutRounding="True"
+        FontFamily="{StaticResource UiFont}" FontSize="13" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale">
+    <!-- Erase… on the iPod page (layout only; IpodEraseViewModel holds the logic). Nothing happens until Erase now, which needs the tick. -->
+    <Window.Resources>
+        <conv:NotEmptyToVisibilityConverter x:Key="NotEmptyToVis" />
+        <Style x:Key="ChoiceTitle" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style x:Key="ChoiceDetail" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,3,0,0" />
+        </Style>
+    </Window.Resources>
+
+    <StackPanel Margin="24,20,24,18">
+        <TextBlock Text="{Binding Title, Mode=OneWay}" FontSize="20" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding Name, StringFormat='What should be deleted from “{0}”?', Mode=OneWay}" TextWrapping="Wrap" Margin="0,4,0,16" />
+
+        <RadioButton GroupName="EraseKind" IsChecked="{Binding IsMedia}" VerticalContentAlignment="Top" AutomationProperties.Name="{x:Static sync:IpodEraseText.MediaTitle}"
+                     AutomationProperties.HelpText="{Binding MediaCount}" Margin="0,0,0,14">
+            <StackPanel Margin="4,0,0,0">
+                <TextBlock Text="{x:Static sync:IpodEraseText.MediaTitle}" Style="{StaticResource ChoiceTitle}" />
+                <TextBlock Text="{x:Static sync:IpodEraseText.MediaDetail}" Style="{StaticResource ChoiceDetail}" />
+                <TextBlock Text="{Binding MediaCount}" TextWrapping="Wrap" Margin="0,3,0,0" />
+            </StackPanel>
+        </RadioButton>
+        <RadioButton GroupName="EraseKind" IsChecked="{Binding IsEverything}" VerticalContentAlignment="Top" AutomationProperties.Name="{x:Static sync:IpodEraseText.EverythingTitle}"
+                     AutomationProperties.HelpText="{Binding OtherCount}" Margin="0,0,0,16">
+            <StackPanel Margin="4,0,0,0">
+                <TextBlock Text="{x:Static sync:IpodEraseText.EverythingTitle}" Style="{StaticResource ChoiceTitle}" />
+                <TextBlock Text="{x:Static sync:IpodEraseText.EverythingDetail}" Style="{StaticResource ChoiceDetail}" />
+                <TextBlock Text="{Binding OtherCount}" TextWrapping="Wrap" Margin="0,3,0,0" />
+            </StackPanel>
+        </RadioButton>
+
+        <Border Background="{DynamicResource NoticeBackground}" CornerRadius="8" Padding="14,8" Margin="0,0,0,12"
+                Visibility="{Binding Warnings.Count, Converter={StaticResource NotEmptyToVis}}">
+            <ItemsControl ItemsSource="{Binding Warnings}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding}" Foreground="{DynamicResource NoticeText}" TextWrapping="Wrap" Margin="0,3" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+
+        <ItemsControl ItemsSource="{Binding Notes}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding}" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,2" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <CheckBox Content="{x:Static sync:IpodEraseText.Understood}" IsChecked="{Binding Understood}" HorizontalAlignment="Left" Margin="0,16,0,0" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Style="{StaticResource RaisedButton}" Content="Cancel" IsCancel="True" IsDefault="True" MinWidth="88" Margin="0,0,10,0" />
+            <Button Style="{StaticResource AccentButton}" Content="Erase now" Command="{Binding ConfirmCommand}" MinWidth="104" />
+        </StackPanel>
+    </StackPanel>
+</Window>

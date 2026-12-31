@@ -20,6 +20,7 @@ internal sealed class IpodWriteSession(string root, IpodDeviceRecordStore record
     /// <param name="NeedsStartFresh">The notes about this iPod are damaged.</param>
     public sealed record Refusal(string Reason, bool NeedsStartFresh = false);
 
+    public string Root => root;
     public IpodModelResult Model { get; private set; } = IpodModelResult.Unknown;
     public IpodGuid Guid { get; private set; } = null!;
     public string Identity { get; private set; } = "";
@@ -32,10 +33,12 @@ internal sealed class IpodWriteSession(string root, IpodDeviceRecordStore record
     /// <summary>An interrupted sync was finished, so "Nothing was changed" isn't true any more.</summary>
     public bool Recovered { get; private set; }
 
-    public Refusal? Open(bool startFresh = false)
+    /// <param name="anyState">For erasing and setting up: the song list may be missing or hold what DockHouse can't merge (then
+    /// <see cref="Snapshot"/> isn't read), and damaged notes are left out rather than refused.</param>
+    public Refusal? Open(bool startFresh = false, bool anyState = false)
     {
         progress?.Report(new IpodSyncProgress("Checking your iPod", 0, 0, null));
-        _device = IpodDevice.TryOpen(root);
+        _device = anyState ? IpodDevice.Find(root) : IpodDevice.TryOpen(root);
         if (_device is null) return new Refusal("DockHouse can't find an iPod there. " + NothingChanged);
         // Second guard (the page checks first): only a model DockHouse supports is written to.
         Model = identifyModel(root);
@@ -59,6 +62,7 @@ internal sealed class IpodWriteSession(string root, IpodDeviceRecordStore record
         if (!startFresh)
         {
             try { Record = records.Load(Identity); }
+            catch (InvalidDataException) when (anyState) { }
             catch (InvalidDataException e) { return new Refusal(e.Message + " " + NothingChanged, NeedsStartFresh: true); }
             catch (IOException e) { return new Refusal(e.Message); }
         }
@@ -72,6 +76,7 @@ internal sealed class IpodWriteSession(string root, IpodDeviceRecordStore record
             Recovered = true;
         }
 
+        if (anyState) return null;
         Snapshot = IpodSnapshot.Read(root);
         return Snapshot.Blocker is { } blocker ? new Refusal(AfterRecovery(blocker)) : null;
     }

@@ -58,7 +58,8 @@ public sealed partial class IpodDevice
 
     private IpodGuid? ResolveFirewireGuid(IReadOnlyList<string> usbSerials, bool ignoreSignature)
     {
-        var db = File.ReadAllBytes(DatabasePath);
+        // A restored iPod has no song list yet: then there is no signature to check against.
+        var db = File.Exists(DatabasePath) ? File.ReadAllBytes(DatabasePath) : [];
         // 1 = HASH58; 3 = HASHAB (nano 6th and 7th generation). Others say nothing about the GUID.
         var scheme = db.Length >= 0x32 ? BinaryPrimitives.ReadUInt16LittleEndian(db.AsSpan(0x30)) : 0;
         var signed = !ignoreSignature && scheme is (1 or 3);

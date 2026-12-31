@@ -96,6 +96,10 @@ public static class IpodPageText
     public static string ReadFailed(string reason) =>
         $"DockHouse couldn't read this iPod ({reason.Trim().TrimEnd('.')}). Unplug it, plug it back in, and try again.";
 
+    /// <summary>A restored iPod: DockHouse can only add to a song list that is there.</summary>
+    public const string NoSongList = "This iPod has no song list yet, which is normal after a restore. DockHouse can't make the first one. "
+        + "Add a song to the iPod with iTunes or MediaMonkey, eject it and plug it in again. After that, DockHouse can sync it.";
+
     public static string EjectFailed(string reason) => "DockHouse couldn't eject the iPod. " + reason;
 
     /// <summary>Why Sync is off (shown next to the button).</summary>

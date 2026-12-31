@@ -71,6 +71,7 @@ public sealed partial class IpodPageViewModel
                 StopCommand.RaiseCanExecuteChanged();
                 EjectCommand.RaiseCanExecuteChanged();
                 ReviewCommand.RaiseCanExecuteChanged();
+                SetupChanged();
                 break;
             case nameof(IsStopping):
                 StopCommand.RaiseCanExecuteChanged();

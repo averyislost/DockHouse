@@ -190,16 +190,16 @@ public partial class App : Application
         else
         {
             var records = new IpodDeviceRecordStore(IpodDeviceRecordStore.DefaultFolder);   // %LOCALAPPDATA%\DockHouse\Devices
-            Func<string, IpodGuid?> guid = root => IpodDevice.TryOpen(root)?.ResolveFirewireGuid();
+            Func<string, IpodGuid?> guid = root => IpodDevice.Find(root)?.ResolveFirewireGuid();
             // Which iPod model it is (read-only): only the models DockHouse supports are synced.
-            Func<string, IpodModelResult> model = root => IpodDevice.TryOpen(root)?.IdentifyModel() ?? IpodModelResult.Unknown;
+            Func<string, IpodModelResult> model = root => IpodDevice.Find(root)?.IdentifyModel() ?? IpodModelResult.Unknown;
             // The converter: the ffmpeg.exe shipped beside the app (or DOCKHOUSE_FFMPEG); without it, songs that need
             // converting are skipped with a reason.
             var ffmpeg = DockHouse.Core.Conversion.FfmpegLocator.Find();
             var converter = ffmpeg is null ? null : new DockHouse.Core.Conversion.FfmpegConverter(ffmpeg);
             var runner = new IpodSyncRunner(_library, records, editor, guid, model, converter: converter);   // backups: the usual %LOCALAPPDATA% place
             var access = new IpodAccess(records, runner, guid, model, DriveEject.Eject, new IpodPlaylistRemover(records, guid, model),
-                new IpodBackups(_library, records, guid, model));
+                new IpodBackups(_library, records, guid, model), new IpodSetup(records, guid, model, IpodDevice.AppleUsbSerials, IpodDisk.IsIpod));
             _viewModel.IpodLinkedSongs = records.LinkedLibraryIds;   // read-only: warns before songs leave the library
             _recycler = new ShellFileRecycler();   // Recycle Bin only; not offered in the practice mode
             _viewModel.Recycler = _recycler;

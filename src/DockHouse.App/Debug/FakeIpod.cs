@@ -30,6 +30,7 @@ public static class FakeIpod
     /// "ipod-unsupported" shows the practice iPod as an iPod (2nd generation), so Sync is off with its reason.
     /// "ipod-contents" opens the On This iPod tab; removing and importing there really happen, on the temp iPod and into the temp folder.
     /// "ipod-backups" opens the Backups tab with made-up backups (deleting and restoring really happen, in the temp folder), "ipod-restore" also its Restore window.
+    /// "ipod-setup" is the practice iPod just restored (no song list), "ipod-erase" opens the Erase window; both really happen, in the temp folder.
     /// "cd" adds a practice CD (<c>PracticeCd</c> in Presentation) and shows the page that plays it; "cd-play" also plays
     /// it, muted; "cd-import" imports it, into the temp folder; "cd-cover" opens its Look Up Cover window (made-up covers).
     /// "about" is "music" with About DockHouse open; "get-info" is "music" with Get Info open on the first three songs of
@@ -42,7 +43,7 @@ public static class FakeIpod
     /// "update" is "music" with the message that a (made-up) newer version is out.
     /// "smart-words" opens New Smart Playlist on the library copy, with the words in DOCKHOUSE_DEBUG_WORDS typed in.
     /// Every practice mode starts in the full window, whatever the real settings say (the switch is saved to the temp ones only).</summary>
-    public static readonly string[] Modes = ["ipod", "ipod-review", "ipod-sync", "ipod-selected", "ipod-overview", "ipod-overview-open", "ipod-unsupported", "ipod-contents", "ipod-backups", "ipod-restore", "music", "update", "recent", "artists", "albums", "genres", "audiobooks", "podcasts", "cd", "cd-play", "cd-import", "cd-cover", "about", "get-info", "equalizer", "mini", "checkup", "checkup-made-up", "porthole", "porthole-full", "smart-words"];
+    public static readonly string[] Modes = ["ipod", "ipod-review", "ipod-sync", "ipod-selected", "ipod-overview", "ipod-overview-open", "ipod-unsupported", "ipod-contents", "ipod-backups", "ipod-restore", "ipod-setup", "ipod-erase", "music", "update", "recent", "artists", "albums", "genres", "audiobooks", "podcasts", "cd", "cd-play", "cd-import", "cd-cover", "about", "get-info", "equalizer", "mini", "checkup", "checkup-made-up", "porthole", "porthole-full", "smart-words"];
 
     /// <summary>The practice CD's converter: the usual one, else the copy in the project's tools\ffmpeg (build.cmd puts
     /// it beside the app, a Debug build doesn't). Null when neither is there: Import is then off with its reason.</summary>
@@ -94,6 +95,13 @@ public static class FakeIpod
         Copy("FakeIpod.ArtworkDB", Path.Combine(artwork, "ArtworkDB"));
         File.WriteAllText(Path.Combine(device, "SysInfo"), "FirewireGuid: 0x" + Guid + "\n");
         Directory.CreateDirectory(DevicesFolder);
+        if (App.PracticeOpen == "ipod-setup")
+        {
+            foreach (var name in new[] { "iTunes", "Artwork", "Music" }) Directory.Delete(Path.Combine(control, name), recursive: true);
+            return Root;
+        }
+        if (App.PracticeOpen == "ipod-erase")
+            foreach (var name in new[] { "Photos", "Notes", "My Documents" }) File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(Root, name)).FullName, "practice.txt"), "Made up");
         // Silent one-second songs without tags, so importing from the practice iPod has something to copy.
         foreach (var song in ITunesDbReader.Read(File.ReadAllBytes(Path.Combine(itunes, "iTunesDB"))).Tracks)
         {
@@ -211,6 +219,8 @@ public sealed class PracticeIpodAccess : IIpodAccess
     public PracticeIpodAccess(DockHouse.Core.Library.MusicLibrary library, string devicesFolder, IpodModelResult model)
     {
         var backups = Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(devicesFolder))!, "backups");
+        // As if the iPod itself had said which model it is: Set Up and Erase need that.
+        model = model with { ConfirmedByIpod = true };
         if (App.PracticeOpen is "ipod-backups" or "ipod-restore") FakeIpod.MakeBackups(backups, model);
         IpodGuid Guid(string _) => new(FakeIpod.Guid, "practice", GuidCheck.Unchecked);
         var records = new IpodDeviceRecordStore(devicesFolder);
@@ -218,7 +228,8 @@ public sealed class PracticeIpodAccess : IIpodAccess
             Guid,
             _ => model,
             _ => Ejected,
-            new IpodPlaylistRemover(records, Guid, _ => model, backups), new IpodBackups(library, records, Guid, _ => model, backups));
+            new IpodPlaylistRemover(records, Guid, _ => model, backups), new IpodBackups(library, records, Guid, _ => model, backups),
+            new IpodSetup(records, Guid, _ => model, () => [FakeIpod.Guid], r => r == FakeIpod.Root, backups));
     }
 
     public const string Ejected = "This is a practice iPod for screenshots, so there's nothing to eject.";
@@ -270,6 +281,7 @@ public sealed class PracticeIpodAccess : IIpodAccess
     public IpodWorkResult RemoveFromIpod(string root, string identity, IReadOnlyList<IpodPlaylistToRemove> playlists, IReadOnlyList<IpodSongToRemove> songs,
         IProgress<IpodSyncProgress>? progress, CancellationToken ct) => _inner.RemoveFromIpod(root, identity, playlists, songs, progress, ct);
     public IIpodBackups? Backups => _inner.Backups;
+    public IIpodSetup? Setup => _inner.Setup;
     public bool AllowPlaylist(string identity, long libraryPlaylistId) => _inner.AllowPlaylist(identity, libraryPlaylistId);
     public bool SaveImported(string identity, IpodImportNotes notes) => _inner.SaveImported(identity, notes);
 

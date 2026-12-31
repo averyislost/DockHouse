@@ -6,7 +6,7 @@ namespace DockHouse.Presentation.ViewModels;
 
 /// <summary>What keeps an iPod's page busy.</summary>
 /// <remarks><see cref="Remove"/>: playlists and/or songs taken off the iPod.</remarks>
-public enum IpodWork { Sync, Import, Remove, BackUp, Restore }
+public enum IpodWork { Sync, Import, Remove, BackUp, Restore, SetUp, Erase }
 
 public enum IpodPageTab { Sync, Contents, Backups }
 
@@ -46,9 +46,9 @@ public sealed partial class IpodPageViewModel
     public bool ShowsSync { get => _tab == IpodPageTab.Sync; set { if (value) Show(IpodPageTab.Sync); } }
 
     /// <summary>The header shows Sync… (only on the Sync tab; Stop takes its place while anything runs).</summary>
-    public bool ShowsSyncButton => ShowsSync && !IsSyncing;
+    public bool ShowsSyncButton => ShowsSync && !IsSyncing && !NeedsSetup;
     /// <summary>The header shows Remove from iPod… and Import… (only on the On This iPod tab, and not while anything runs).</summary>
-    public bool ShowsContentsButtons => ShowsContents && !IsSyncing;
+    public bool ShowsContentsButtons => ShowsContents && !IsSyncing && !NeedsSetup;
 
     /// <summary>Compares the iPod with the library again, in the background; later, if the tab can't be seen now.</summary>
     private void ScheduleContents()
@@ -74,12 +74,15 @@ public sealed partial class IpodPageViewModel
     }
 
     /// <summary>Why nothing can be copied from this iPod now, or null.</summary>
-    internal string? WhyNotRead() =>
+    internal string? WhyNotRead() => WhyBusy() ?? LoadProblem ?? (IsLoading || _look is null ? IpodPageText.Reading : null);
+
+    /// <summary>Why nothing at all can be done with this iPod now, or null.</summary>
+    private string? WhyBusy() =>
         _disposed || IsUnplugged ? IpodPageText.Disconnected
         : IsSyncing ? IpodPageText.BusyNow
         : IsEjected ? IpodPageText.Ejected
         : IsEjecting ? IpodPageText.Ejecting
-        : LoadProblem ?? (IsLoading || _look is null ? IpodPageText.Reading : null);
+        : null;
 
     /// <summary>The snapshot is what was last read from the iPod.</summary>
     internal bool IsLatest(IpodSnapshot? snapshot) => snapshot is not null && ReferenceEquals(snapshot, _look?.Snapshot);
@@ -188,7 +191,8 @@ public sealed partial class IpodPageViewModel
     /// <summary>Runs one import, removal, backup or restore like a sync, shows how it ended and reads the iPod again.</summary>
     private async Task RunWorkAsync(IpodWork kind, string step, Func<IProgress<IpodSyncProgress>, CancellationToken, IpodWorkResult> work, Action? whenDone = null)
     {
-        if (WhyNotRead() is not null) return;
+        // Without a song list there is nothing to read, and that is what these two are for.
+        if ((kind is IpodWork.SetUp or IpodWork.Erase ? WhyBusy() : WhyNotRead()) is not null) return;
         var cts = StartWork(kind, step);
         IpodWorkResult result;
         try
@@ -210,7 +214,12 @@ public sealed partial class IpodPageViewModel
             {
                 var failed = !result.Done && !cts.IsCancellationRequested;
                 LastSyncFailed = failed;
-                ShowResult(result.Message, problem: failed, only: kind is IpodWork.BackUp or IpodWork.Restore ? IpodPageTab.Backups : IpodPageTab.Contents);
+                ShowResult(result.Message, problem: failed, only: kind switch
+                {
+                    IpodWork.SetUp or IpodWork.Erase => null,
+                    IpodWork.BackUp or IpodWork.Restore => IpodPageTab.Backups,
+                    _ => IpodPageTab.Contents,
+                });
                 Problems = result.Problems;
                 whenDone?.Invoke();
                 (_contentsStale, _backupsStale) = (true, true);

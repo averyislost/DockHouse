@@ -226,6 +226,11 @@ public partial class MainWindow : Window
                 if (page.Backups.Rows.LastOrDefault(r => r.IsMine) is { } oldest) oldest.IsSelected = true;
                 if (mode == "ipod-restore" && page.Backups.RestoreCommand.CanExecute(null)) page.Backups.RestoreCommand.Execute(null);
                 break;
+            case "ipod-erase":
+                page.ShowsBackups = true;
+                await page.WhenIdleAsync();
+                if (page.EraseCommand.CanExecute(null)) page.EraseCommand.Execute(null);
+                break;
             case "ipod-selected":
                 page.IsSelectedMode = true;
                 await page.WhenIdleAsync();

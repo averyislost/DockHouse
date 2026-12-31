@@ -71,6 +71,9 @@ public interface IUiServices
     /// </summary>
     void ShowIpodContentsAction(IpodContentsActionViewModel viewModel);
 
+    /// <summary>Shows what erasing the iPod will do (modal), until Erase now, Cancel, or the iPod went away. <see cref="IpodEraseViewModel.Accepted"/> says whether to go ahead.</summary>
+    void ShowIpodErase(IpodEraseViewModel viewModel);
+
     /// <summary>Shows the iPod Review dialog (modal). True if the person clicked Done.</summary>
     bool ShowIpodReview(IpodReviewViewModel viewModel);
 

@@ -22,6 +22,7 @@ public static class IpodBackupsTests
         NamesPodcasts(t, dir);
         FilesAndPlays(t, dir);
         CoversComeBack(t, dir);
+        DamagedDisk(t, dir);
         Failures(t, dir);
         Refusals(t, dir);
         await Page(t, dir);
@@ -319,6 +320,34 @@ public static class IpodBackupsTests
         var doc = IPod.ArtworkDb.ArtworkDbDocument.Parse(covers);
         doc.ClearTrackLinks(doc.Images.Select(i => i.DbTrackId).Where(i => i != 0).Take(2).ToList());
         return doc.Serialize();
+    }
+
+    /// <summary>A file Windows can't read or write (a tester's 4th generation iPod, Dec 30 2026): the message says whose disk it is.</summary>
+    private static void DamagedDisk(Check t, string dir)
+    {
+        using var r = MakeRig(dir, [1], 0);
+        var (device, backups) = (IpodDevice.TryOpen(r.Root)!, Path.Combine(r.Work, "Damaged"));
+        const int corrupt = unchecked((int)0x80070570), diskFull = unchecked((int)0x80070070);
+        static IOException Windows(int code) => new("Windows' own words", code);
+        string Fails(int copying, int? reading)
+        {
+            try
+            {
+                IpodBackup.Create(device, backups, null, (from, to) =>
+                {
+                    File.WriteAllText(to, "half");
+                    if (from.EndsWith("iTunesDB")) throw Windows(copying);
+                }, _ => { if (reading is { } code) throw Windows(code); });
+                return "no error";
+            }
+            catch (IOException e) { return e.Message; }
+        }
+        var message = Fails(corrupt, corrupt);
+        t.True("backup, iPod's file unreadable: the message names the file and the iPod's disk",
+            message.Contains(@"iPod_Control\iTunes\iTunesDB") && message.Contains("your iPod's disk") && message.Contains("Nothing was changed."), message);
+        t.True("backup, iPod's file unreadable: nothing half-made stays on the PC", !Directory.Exists(backups) || !Directory.EnumerateFileSystemEntries(backups).Any());
+        t.Equal("backup, iPod's file reads fine: the PC's error isn't blamed on the iPod", "Windows' own words", Fails(corrupt, null));
+        t.Equal("backup, PC full: Windows' own message", "Windows' own words", Fails(diskFull, null));
     }
 
     /// <summary>A failure or a power cut at any step leaves the iPod and the notes as they were.</summary>

@@ -21,6 +21,7 @@ public static class IpodPageLoadTests
         await NoIdentity(t, dir);
         await BusyThenGood(t, dir);
         await UnexpectedLookError(t, dir);
+        await RestoredIpod(t, dir);
         await FlushWaitsForRunningSave(t, dir);
         await Models(t, dir);
         await AlbumsAdded(t, dir);
@@ -213,6 +214,45 @@ public static class IpodPageLoadTests
         await TestPage.LoadAsync(page);
         t.True("page: an unexpected error while reading still ends loading with a plain message", !page.IsLoading
             && page.LoadProblem == IpodPageText.ReadFailed("something odd") && !page.CanSync, page.LoadProblem);
+    }
+
+    /// <summary>A restored iPod has no song list: it is still found, and its page says what to do (a tester's, Dec 31 2026).</summary>
+    private static async Task RestoredIpod(Check t, string dir)
+    {
+        foreach (var state in new[] { "no song list", "an empty song list", "no folders" })
+        {
+            using var r = IpodSyncRunnerTests.MakeRig(dir, [1], 0);
+            var list = IpodSongList.PathOn(r.Root);
+            if (state == "an empty song list") File.WriteAllBytes(list, []);
+            else if (state == "no song list") File.Delete(list);
+            else Directory.Delete(Path.Combine(r.Root, "iPod_Control"), true);
+            var before = IpodSyncRunnerTests.TreeHash(r.Root);
+            t.True($"restored iPod, {state}: it is found", IpodDevice.Find(r.Root, "IPOD", _ => state == "no folders") is { VolumeLabel: "IPOD" });
+            using var page = TestPage.For(r, TestAccess.For(r, r.Runner, []), new PlanSpy());
+            await TestPage.LoadAsync(page);
+            t.True($"restored iPod, {state}: the page says what to do", page.LoadProblem == IpodPageText.NoSongList && !page.CanSync, page.LoadProblem);
+            t.True($"restored iPod, {state}: nothing is written to it", IpodSyncRunnerTests.TreeHash(r.Root) == before);
+        }
+        using var other = IpodSyncRunnerTests.MakeRig(dir, [1], 0);
+        Directory.Delete(Path.Combine(other.Root, "iPod_Control"), true);
+        t.True("finding iPods: an ordinary drive isn't one", IpodDevice.Find(other.Root, null, _ => false) is null);
+
+        static byte[] Disk(string maker, string product)
+        {
+            var d = new byte[64];
+            (d[12], d[16]) = (40, 50);
+            System.Text.Encoding.ASCII.GetBytes(maker).CopyTo(d, 40);
+            System.Text.Encoding.ASCII.GetBytes(product).CopyTo(d, 50);
+            return d;
+        }
+        t.True("disk: an iPod's is recognised, padded or not", IpodDisk.IsIpod(Disk("Apple   ", "iPod    ")) && IpodDisk.IsIpod(Disk("Apple", "iPod")));
+        t.True("disk: others, and damaged answers, aren't", !IpodDisk.IsIpod(Disk("Apple", "SSD")) && !IpodDisk.IsIpod(Disk("SanDisk", "iPod"))
+            && !IpodDisk.IsIpod(Disk("Apple", "iPod").AsSpan(0, 18)) && !IpodDisk.IsIpod(Disk("Apple", "iPod").AsSpan(0, 45)));
+        if (OperatingSystem.IsWindows())
+        {
+            var system = Path.GetPathRoot(Environment.SystemDirectory)!;
+            t.True("disk: Windows answers for this PC's own drive, which isn't an iPod", IpodDisk.Describe(system[0]) is { Length: > 40 } own && !IpodDisk.IsIpod(own) && !IpodDisk.IsIpod(system));
+        }
     }
 
     private static async Task FlushWaitsForRunningSave(Check t, string dir)

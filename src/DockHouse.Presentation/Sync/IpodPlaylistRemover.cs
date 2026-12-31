@@ -90,7 +90,7 @@ public sealed class IpodPlaylistRemover(IpodDeviceRecordStore records, Func<stri
             var what = songs.Count == 0 ? "The playlists" : playlists.Count == 0 ? "The songs" : "The playlists and songs";
             return saved
                 ? new IpodWorkResult(true, what + " were removed, but DockHouse hit a problem afterwards (" + e.Message + ").", [], session.Backup)
-                : IpodWorkResult.Refused(what + " couldn't be removed: " + e.Message, session.Backup);
+                : IpodWorkResult.Refused(what + " couldn't be removed: " + session.AfterRecovery(e.Message), session.Backup);
         }
     }
 

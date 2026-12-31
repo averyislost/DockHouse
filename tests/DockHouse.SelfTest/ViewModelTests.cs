@@ -253,6 +253,15 @@ internal sealed class FakeUi : IUiServices
         if (ConfirmAnswer && viewModel.ConfirmCommand.CanExecute(null)) viewModel.ConfirmCommand.Execute(null);
     }
 
+    /// <summary>What is done in the Erase window; null = Cancel.</summary>
+    public Action<IpodEraseViewModel>? OnIpodErase { get; set; }
+    public List<IpodEraseViewModel> Erases { get; } = new();
+    public void ShowIpodErase(IpodEraseViewModel viewModel)
+    {
+        Erases.Add(viewModel);
+        OnIpodErase?.Invoke(viewModel);
+    }
+
     public bool ShowIpodReview(IpodReviewViewModel viewModel) => OnIpodReview?.Invoke(viewModel) ?? false;
     /// <summary>The Formats window last "shown" (it closes again at once).</summary>
     public IpodFormatsListViewModel? LastIpodFormats { get; private set; }

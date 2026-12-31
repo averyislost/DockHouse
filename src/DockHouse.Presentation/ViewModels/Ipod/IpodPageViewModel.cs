@@ -1,5 +1,6 @@
 using System.Globalization;
 using DockHouse.Core.Library;
+using DockHouse.IPod.Device;
 using DockHouse.Presentation.Mvvm;
 using DockHouse.Presentation.Services;
 using DockHouse.Presentation.Sync;
@@ -101,6 +102,8 @@ public sealed partial class IpodPageViewModel : ObservableObject, IDisposable
         ReviewCommand = new RelayCommand(() => _ = ReviewAsync(), () => CanReview);
         TickAllCommand = new RelayCommand(p => SetListTicked(p, true), p => CanSetListTicked(p, true));
         UntickAllCommand = new RelayCommand(p => SetListTicked(p, false), p => CanSetListTicked(p, false));
+        SetUpCommand = new RelayCommand(() => _ = SetUpAsync(), () => WhyNotSetUp() is null);
+        EraseCommand = new RelayCommand(() => _ = EraseAsync(), () => WhyNotErase() is null);
         Contents = new IpodContentsViewModel(this);
         Backups = new IpodBackupsViewModel(this);
         PropertyChanged += OnOwnPropertyChanged;
@@ -191,6 +194,8 @@ public sealed partial class IpodPageViewModel : ObservableObject, IDisposable
         /// <summary>No choices of the person's own yet: the ticks for what is on the iPod.</summary>
         public IpodFirstMatchResult? First { get; init; }
         public bool LibraryEmpty { get; init; }
+        /// <summary>The iPod has no song list: what can be done about it.</summary>
+        public IpodSetupLook? Setup { get; init; }
     }
 
     /// <summary>Reads the iPod and its record off the UI thread, fills the header, then builds the picker and plans
@@ -227,6 +232,7 @@ public sealed partial class IpodPageViewModel : ObservableObject, IDisposable
         IpodLook look;
         // Anything going wrong here must end in a plain message, or IsLoading would stay on.
         try { look = _access.Look(Root); }
+        catch (IpodSongListMissingException) { return ReadWithoutSongList(); }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             return new LoadResult(null, IpodPageText.ReadFailed(e.Message), null, null, null);
@@ -244,6 +250,7 @@ public sealed partial class IpodPageViewModel : ObservableObject, IDisposable
     private void ApplyLoad(LoadResult r)
     {
         IsLoading = false;
+        ShowSetup(r.Setup);
         if (r.Look is not { } look)
         {
             LoadProblem = r.Problem;
@@ -763,6 +770,7 @@ public sealed partial class IpodPageViewModel : ObservableObject, IDisposable
         _formatsList?.Close();
         _overview?.Close();
         _contentsAction?.Close();
+        _erase?.Close();
         _cts.Cancel();
         // A sync still running stops at its next safe point (closing during a sync asks first; see MainViewModel).
         _syncCts?.Cancel();

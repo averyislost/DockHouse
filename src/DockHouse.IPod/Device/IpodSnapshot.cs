@@ -3,6 +3,9 @@ using DockHouse.IPod.ITunesDb;
 
 namespace DockHouse.IPod.Device;
 
+/// <summary>The iPod has no song list (as after a restore), so there is nothing to read or add to.</summary>
+public sealed class IpodSongListMissingException() : IOException("This iPod has no song list yet.");
+
 /// <summary>What's on an iPod right now, read without writing anything (no recovery, Play Counts not consumed).</summary>
 public sealed class IpodSnapshot
 {
@@ -23,7 +26,10 @@ public sealed class IpodSnapshot
     public static IpodSnapshot Read(string ipodRoot)
     {
         var itunes = Path.Combine(ipodRoot, "iPod_Control", "iTunes");
-        var database = File.ReadAllBytes(IpodSongList.PathOn(ipodRoot));
+        var list = new FileInfo(IpodSongList.PathOn(ipodRoot));
+        // After an interrupted sync a missing list means something else.
+        if (list is not { Exists: true, Length: > 0 } && Directory.Exists(ipodRoot) && !IpodTransaction.IsUnfinished(ipodRoot)) throw new IpodSongListMissingException();
+        var database = File.ReadAllBytes(list.FullName);
         var plays = IpodSongList.ReadPlays(itunes);
         var playCounts = plays?.Data;
 

@@ -22,7 +22,7 @@ public sealed partial class IpodPageViewModel
         set { if (value) Show(IpodPageTab.Backups); else if (ShowsBackups) Show(IpodPageTab.Sync); }
     }
 
-    public bool ShowsBackupsButtons => ShowsBackups && !IsSyncing;
+    public bool ShowsBackupsButtons => ShowsBackups && !IsSyncing && !NeedsSetup;
 
     /// <summary>Reads the backups folder again, in the background; later, if the tab can't be seen now.</summary>
     private void ScheduleBackups()

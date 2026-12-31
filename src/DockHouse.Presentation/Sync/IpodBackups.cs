@@ -158,7 +158,7 @@ public sealed class IpodBackups(MusicLibrary library, IpodDeviceRecordStore reco
         {
             return saved
                 ? new IpodWorkResult(true, "The song list was restored, but DockHouse hit a problem afterwards (" + e.Message + ").", [], session.Backup)
-                : IpodWorkResult.Refused("The backup couldn't be restored: " + e.Message, session.Backup);
+                : IpodWorkResult.Refused("The backup couldn't be restored: " + session.AfterRecovery(e.Message), session.Backup);
         }
     }
 

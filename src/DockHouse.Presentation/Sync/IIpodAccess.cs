@@ -55,4 +55,6 @@ public interface IIpodAccess
     bool IsPresent(string root);
     /// <summary>The backups on this PC (the Backups tab); null = not offered.</summary>
     IIpodBackups? Backups => null;
+    /// <summary>Setting up an iPod without a song list, and erasing one; null = not offered.</summary>
+    IIpodSetup? Setup => null;
 }

@@ -111,7 +111,7 @@ public sealed class IpodSyncRunner : IIpodSyncRunner
         }
         catch (Exception e)
         {
-            return new IpodSyncResult(false, "The sync stopped: " + e.Message, 0, 0, 0, [], session.Backup, null);
+            return new IpodSyncResult(false, "The sync stopped: " + session.AfterRecovery(e.Message), 0, 0, 0, [], session.Backup, null);
         }
     }
 

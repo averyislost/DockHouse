@@ -137,6 +137,7 @@ public static class IpodTests
         IpodAccessTests.Run(t, dir);
         IpodPlaylistRemovalTests.Run(t, dir);
         IpodBackupsTests.RunAsync(t, dir).GetAwaiter().GetResult();   // the Backups tab
+        IpodSetupTests.RunAsync(t, dir).GetAwaiter().GetResult();     // Set Up and Erase
         IpodImportTests.Run(t, dir);
         IpodPageLoadTests.RunAsync(t, dir).GetAwaiter().GetResult();
         IpodPagePickerTests.RunAsync(t, dir).GetAwaiter().GetResult();
