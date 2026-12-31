@@ -30,7 +30,7 @@ public sealed class IpodContentsActionViewModel : IpodLinesViewModel
     public static IpodContentsActionViewModel ForRemove(string ipodName, IReadOnlyList<IpodListedPlaylist> playlists, IReadOnlyList<IpodOnlySong> songs) =>
         new(true, "Remove from " + ipodName, IpodPageText.RemoveTitle(playlists, songs),
             IpodContentsPreview.Lines(playlists, songs, 0, IpodPreviewKind.Remove), IpodPageText.RemoveNotes(playlists, songs),
-            IpodPageText.RemoveWarning(songs.Count) is { } warning ? [warning] : []);
+            IpodPageText.RemoveWarning(songs.Count(s => !s.IsInLibrary), songs.Count(s => s.IsInLibrary)) is { } warning ? [warning] : []);
 
     /// <summary>Restore… on the Backups tab.</summary>
     public static IpodContentsActionViewModel ForRestore(string ipodName, IpodBackupInfo backup, IpodRestorePlan plan, IReadOnlySet<ulong> filesDeleted, bool entireLibrary) =>

@@ -55,7 +55,7 @@ public sealed partial class IpodPageViewModel
         if (IpodSyncEligibility.WhyNot(look.Model) is { } notAllowed) return notAllowed;
         if (RecordDamaged || CanStartFresh) return IpodPageText.NeedsStartFreshFirst;
         if (RecordBusy) return IpodPageText.PreviewWaitingForRecord;
-        if (look.Snapshot.Blocker is { } blocker) return blocker;
+        if (look.Snapshot.Blocker is { } blocker && !(_dropPlays && look.Snapshot.PlaysProblem is not null)) return blocker;
         return NeedsLibraryFirst ? IpodPageText.LibraryEmpty : null;
     }
 
@@ -354,7 +354,7 @@ public sealed partial class IpodPageViewModel
 
         // Must do (4): the result line, plus any problems even though the sync worked. A message other than the plain
         // success one ("Your iPod was updated, but…") is a problem too: the result line alone would hide it.
-        var plainSuccess = result.Message == IpodSyncRunner.SuccessMessage(result.Added, result.Updated, result.Removed);
+        var plainSuccess = result.Message == IpodSyncRunner.SuccessMessage(result.Added, result.Updated, result.Removed, result.Repaired);
         ShowResult(IpodPageText.ResultLine(result, Options.Now(), CultureInfo.CurrentCulture), problem: !plainSuccess);
         Problems = plainSuccess ? result.Problems : [result.Message, .. result.Problems];
         _unticked.Clear();

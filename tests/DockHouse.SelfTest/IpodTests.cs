@@ -11,7 +11,7 @@ namespace DockHouse.SelfTest;
 /// </summary>
 public static class IpodTests
 {
-    private const string FixtureGuid = "0123456789abcdef";
+    internal const string FixtureGuid = "0123456789abcdef";
 
     /// <summary>Read the songs JSON that tests/tools (iop_add / make_ipod_fixtures.py) also feed to iOpenPod.</summary>
     public static IReadOnlyList<NewIpodTrack> NewTracksFromJson(string json)
@@ -51,10 +51,10 @@ public static class IpodTests
         return result;
     }
 
-    public static void Run(Check t)
+    /// <summary>The checks in this file; every other group in <see cref="Run"/> can run by itself (`--only`), so all of them can run side by side.</summary>
+    internal static void Database(Check t, string dir)
     {
         Console.WriteLine("iPod database (ported from iOpenPod):");
-        var dir = Path.Combine(AppContext.BaseDirectory, "Fixtures", "iTunesDB");
 
         foreach (var name in new[] { "original-empty", "captured-album-index-36", "captured-album-index-36-overrides" })
         {
@@ -108,10 +108,14 @@ public static class IpodTests
 
         BackupTest(t, empty);
         WriterTests(t, dir);
+    }
+
+    public static void Run(Check t)
+    {
+        var dir = Path.Combine(AppContext.BaseDirectory, "Fixtures", "iTunesDB");
+        IpodDatabaseTests.Run(t, dir);
         IpodTestAlbumTests.Run(t, dir);
         ArtworkTests.Run(t);
-        ArtworkTests.EncodeTests(t);
-        ArtworkTests.WriteTests(t);
         IpodUpdateTests.Run(t, dir, Hash58.ParseGuid(FixtureGuid));
         IpodPlaylistTests.Run(t, dir, Hash58.ParseGuid(FixtureGuid));
         IpodChangeSetTests.Run(t, dir, Hash58.ParseGuid(FixtureGuid));
@@ -137,6 +141,8 @@ public static class IpodTests
         IpodAccessTests.Run(t, dir);
         IpodPlaylistRemovalTests.Run(t, dir);
         IpodRenameTests.RunAsync(t, dir).GetAwaiter().GetResult();
+        IpodRepairTests.RunAsync(t, dir).GetAwaiter().GetResult();   // what a sync finds broken on the iPod
+        IpodPlaylistFilesTests.RunAsync(t, dir).GetAwaiter().GetResult();   // On-The-Go and Genius playlists, unreadable plays
         IpodBackupsTests.RunAsync(t, dir).GetAwaiter().GetResult();   // the Backups tab
         IpodSetupTests.RunAsync(t, dir).GetAwaiter().GetResult();     // Set Up and Erase
         IpodImportTests.Run(t, dir);
@@ -593,4 +599,10 @@ public static class IpodTests
         try { a(); return false; }
         catch (ITunesDbFormatException) { return true; }
     }
+}
+
+/// <summary>The song list itself: reading, signing, writing (<see cref="IpodTests"/>).</summary>
+public static class IpodDatabaseTests
+{
+    public static void Run(Check t, string dir) => IpodTests.Database(t, dir);
 }

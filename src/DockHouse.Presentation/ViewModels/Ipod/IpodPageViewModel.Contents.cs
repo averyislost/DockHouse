@@ -1,5 +1,6 @@
 using DockHouse.Core.Models;
 using DockHouse.IPod.Device;
+using DockHouse.Presentation.Mvvm;
 using DockHouse.Presentation.Sync;
 
 namespace DockHouse.Presentation.ViewModels;
@@ -64,13 +65,49 @@ public sealed partial class IpodPageViewModel
         Contents.IsWorking = true;
         StartJob(Contents.IsReady ? Options.Debounce : TimeSpan.Zero, () => Is(ref _contentsVersion, version), () =>
         {
-            var contents = IpodContents.Make(look.Snapshot, _library.Snapshot(), _library.Playlists, record);
+            var library = _library.Snapshot();
+            var contents = IpodContents.Make(look.Snapshot, library, _library.Playlists, record);
+            var files = look.Snapshot.Check.Unlisted;
+            // Their names are read from the files, which can take a while the first time: the rest is shown meanwhile.
+            var later = files.Count > 0 && !IpodUnlisted.IsKnown(files, _unlistedTags);
+            if (files.Count > 0 && !later && IpodUnlisted.Read(Root, files, library, _unlistedTags, () => true) is { } unlisted) contents = contents.With(unlisted);
+            return () =>
+            {
+                Contents.IsWorking = later;
+                Contents.Show(look.Snapshot, contents);
+                if (later) ReadUnlisted(look, contents, version);
+            };
+        });
+    }
+
+    /// <summary>The tags of the files the song list doesn't name, kept while the page is open.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<IpodMusicFile, Track> _unlistedTags = new();
+
+    private void ReadUnlisted(IpodLook look, IpodContents contents, int version)
+    {
+        bool Wanted() => Is(ref _contentsVersion, version);
+        StartJob(TimeSpan.Zero, Wanted, () =>
+        {
+            var unlisted = IpodUnlisted.Read(look.Snapshot.Root, look.Snapshot.Check.Unlisted, _library.Snapshot(), _unlistedTags, Wanted);
             return () =>
             {
                 Contents.IsWorking = false;
-                Contents.Show(look.Snapshot, contents);
+                if (unlisted is not null) Contents.Show(look.Snapshot, contents.With(unlisted));
             };
         });
+    }
+
+    /// <summary>"12 music files on this iPod aren't in its song list (84 MB).", with Show; or null.</summary>
+    public string? UnlistedNotice => _look?.Snapshot.Check.Unlisted is { Count: > 0 } files ? IpodPageText.UnlistedFiles(files.Count, files.Sum(f => f.Size)) : null;
+    /// <summary>There is something to say above the choices.</summary>
+    public bool HasNotices => Notices.Count > 0 || UnlistedNotice is not null;
+    /// <summary>Opens On This iPod with those files unfolded.</summary>
+    public RelayCommand ShowUnlistedCommand { get; }
+
+    private void ShowUnlisted()
+    {
+        Contents.OpenUnlisted();
+        ShowsContents = true;
     }
 
     /// <summary>Why nothing can be copied from this iPod now, or null.</summary>
@@ -165,7 +202,7 @@ public sealed partial class IpodPageViewModel
         // The window is modal, but an unplug can still close this page while it is open.
         if (WhyNotChange() is not null) return Task.CompletedTask;
         var lists = playlists.Select(p => new IpodPlaylistToRemove(p.Id, p.Name, p.LibraryPlaylist?.Id)).ToList();
-        var gone = songs.Select(s => new IpodSongToRemove(s.Id, IpodPageText.SongName(s.Song))).ToList();
+        var gone = songs.Select(s => new IpodSongToRemove(s.Id, IpodPageText.SongName(s.Song)) { File = s.File }).ToList();
         return RunWorkAsync(IpodWork.Remove, "Removing from your iPod…", (progress, ct) => _access.RemoveFromIpod(Root, identity, lists, gone, progress, ct));
     }
 

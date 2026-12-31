@@ -53,14 +53,14 @@ public static class IpodChangeSetBuilder
     {
         bool Ticked(IpodPlanItem item) => !item.Unticked && !unticked.Contains(item.Key);
         bool InBatch(IpodPlanItem item) => Ticked(item) && (batchKeys is null || batchKeys.Contains(item.Key));
-        readCover ??= t => ArtworkExtractor.TryGetImageBytes(t.Path);
+        readCover ??= t => IpodTrackMapper.ReadCover(t).Image;
         bool NeedsConverting(Track t) => plan.Formats.TryGetValue(t.Id, out var p) && FormatInfo.NeedsConversion(p);
         ConvertedAudio? ConvertedOf(Track t) => converted is not null && converted.TryGetValue(t.Id, out var c) ? c : null;
         // A song that needs converting goes only with its converted file.
         bool Ready(Track t) => !NeedsConverting(t) || ConvertedOf(t) is not null;
         var isLast = batchKeys is null || TickedSongItems(plan, unticked).All(i => batchKeys.Contains(i.Key));
 
-        var remove = plan.Remove.Where(r => Ticked(r.Item)).Select(r => r.OnIpod.TrackId).Distinct().ToList();
+        var remove = plan.Removals.Where(r => Ticked(r.Item)).Select(r => r.OnIpod.TrackId).Distinct().ToList();
         var removing = remove.ToHashSet();
         // An extra copy that goes: the song that stays takes its place in the iPod's own playlists.
         var standIns = plan.Remove.Where(r => Ticked(r.Item) && plan.ExtraCopies.TryGetValue(r.OnIpod.DbTrackId, out var id)
@@ -70,7 +70,7 @@ public static class IpodChangeSetBuilder
         var changed = new HashSet<long>();
 
         var updates = new List<IpodTrackUpdate>();
-        foreach (var (item, song, onIpod) in plan.Update)
+        foreach (var (item, song, onIpod) in plan.Update.Concat(plan.RepairCovers))
             if (Ticked(item) && changed.Add(song.Id))
                 updates.Add(WithPlays(IpodSongFacts.ToUpdate(song, onIpod.TrackId), plays.GetValueOrDefault(song.Id)));
 
@@ -87,12 +87,13 @@ public static class IpodChangeSetBuilder
 
         // Covers go only with a ticked update or replacement of that song (not with a plays-only update).
         var fileChanges = new Dictionary<long, Track>();
-        foreach (var (item, song, _) in plan.Update) if (Ticked(item)) fileChanges.TryAdd(song.Id, song);
+        foreach (var (item, song, _) in plan.Update.Concat(plan.RepairCovers)) if (Ticked(item)) fileChanges.TryAdd(song.Id, song);
         foreach (var (item, song, _) in plan.Replacements) if (InBatch(item) && Ready(song)) fileChanges.TryAdd(song.Id, song);
         var covers = plan.NewCoverHashes
             .Where(c => changed.Contains(c.Key) && plan.OnIpod.ContainsKey(c.Key) && fileChanges.ContainsKey(c.Key))
-            .Select(c => new IpodCoverChange(plan.OnIpod[c.Key].TrackId, c.Value is null ? null : NonEmpty(readCover(fileChanges[c.Key]))))
-            .ToList();
+            .Select(c => (c.Key, Has: c.Value is not null, Image: c.Value is null ? null : NonEmpty(readCover(fileChanges[c.Key]))))
+            // One that can't be read now: the iPod keeps the cover it has, and the next sync tries again.
+            .Select(c => new IpodCoverChange(plan.OnIpod[c.Key].TrackId, c.Image) { Unreadable = c.Has && c.Image is null }).ToList();
 
         var adds = plan.Add.Where(a => InBatch(a.Item) && Ready(a.Song)).ToList();
         var addKeys = adds.ToDictionary(a => AddKey(a.Song.Id), a => a.Song.Id);
@@ -100,7 +101,7 @@ public static class IpodChangeSetBuilder
 
         var changes = new IpodChangeSet
         {
-            Remove = remove, StandIns = standIns, Update = updates, Replace = replace, Add = songsToAdd, Covers = covers,
+            Remove = remove, StandIns = standIns, Update = updates, Replace = replace, Add = songsToAdd, Covers = covers, SkipBadCovers = true,
             Playlists = isLast ? Playlists(plan, addKeys, removing) : new List<IpodPlaylistChange>(),
         };
         return (changes, addKeys);

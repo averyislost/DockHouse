@@ -6,7 +6,7 @@ using DockHouse.IPod.ITunesDb;
 
 namespace DockHouse.Presentation.Sync;
 
-public enum IpodPreviewKind { Add, Update, Reconvert, Remove, Kept, Skipped, Review, KeptOnIpod, Plays, Playlists }
+public enum IpodPreviewKind { Repair, Add, Update, Reconvert, Remove, Kept, Skipped, Review, KeptOnIpod, Plays, Playlists }
 
 /// <summary>The album (or podcast, or audiobook) a line belongs under in the overview, and which of these it is.</summary>
 public sealed record IpodPreviewAlbum(string Artist, string Title, MediaKind Media = MediaKind.Music);
@@ -30,7 +30,7 @@ public static class IpodPreview
     {
         var sections = new List<IpodPreviewSection?>
         {
-            AddSection(plan), UpdateSection(plan), ReconvertSection(plan), RemoveSection(plan), KeptSection(kept ?? []),
+            RepairSection(plan), AddSection(plan), UpdateSection(plan), ReconvertSection(plan), RemoveSection(plan), KeptSection(kept ?? []),
             SkippedSection(plan), ReviewSection(plan), KeptOnIpodSection(plan),
             PlaysSection(plan), PlaylistsSection(plan),
         };
@@ -48,11 +48,15 @@ public static class IpodPreview
     {
         var parts = new List<string>();
         var (add, update, again, remove) = Changes(plan);
+        if (Repairs(plan) is > 0 and var repairs) parts.Add($"repair {N(repairs)}");
         if (add > 0) parts.Add($"add {N(add)}");
         if (update > 0) parts.Add($"update {N(update)}");
         if (again > 0) parts.Add($"convert {N(again)} again");
         if (remove > 0) parts.Add($"remove {N(remove)}");
         if (plan.Playlists.Count > 0) parts.Add($"change {TimeFormat.Count(plan.Playlists.Count, "playlist", "playlists")}");
+        if (parts.Count == 0 && plan.TidyPlaylists.Count > 0) parts.Add($"tidy {TimeFormat.Count(plan.TidyPlaylists.Count, "playlist", "playlists")}");
+        if (plan.CleanUpCovers is { Item.Unticked: false } covers) parts.Add($"free up {TimeFormat.Size(covers.BytesFreed)}");
+        if (parts.Count == 0 && plan.OnTheGo.Count > 0) parts.Add($"keep {TimeFormat.Count(plan.OnTheGo.Count, "On-The-Go playlist", "On-The-Go playlists")}");
         if (parts.Count == 0 && plan.PlaysAndRatings.Count > 0) parts.Add("only plays and ratings");
         if (parts.Count > 0) return $"Next sync: {string.Join(", ", parts)}";
         return IsEmpty(plan) ? IpodPageText.UpToDate : IpodPageText.NothingToSync;
@@ -64,9 +68,10 @@ public static class IpodPreview
         var (add, update, again, remove) = Changes(plan);
         return new (string Label, int Count)[]
         {
-            ("Add", add), ("Update", update), ("Convert again", again), ("Remove", remove),
-            ("Change playlists", plan.Playlists.Count), ("Plays and ratings", plan.PlaysAndRatings.Count),
-        }.Where(l => l.Count > 0).Select(l => new IpodSummaryLine(l.Label, N(l.Count))).ToList();
+            ("Repair", Repairs(plan)), ("Tidy playlists", plan.TidyPlaylists.Count), ("Add", add), ("Update", update), ("Convert again", again), ("Remove", remove),
+            ("Change playlists", plan.Playlists.Count), ("Keep On-The-Go playlists", plan.OnTheGo.Count), ("Plays and ratings", plan.PlaysAndRatings.Count),
+        }.Where(l => l.Count > 0).Select(l => new IpodSummaryLine(l.Label, N(l.Count)))
+            .Concat(plan.CleanUpCovers is { Item.Unticked: false } covers ? [new IpodSummaryLine("Free up", TimeFormat.Size(covers.BytesFreed))] : []).ToList();
     }
 
     /// <summary>The ticked songs of each kind of change.</summary>
@@ -74,7 +79,10 @@ public static class IpodPreview
         plan.Add.Count(a => !a.Item.Unticked),
         plan.Update.Count(u => !u.Item.Unticked) + plan.ReplaceAudio.Count(r => !r.Item.Unticked),
         plan.Reconvert.Count(r => !r.Item.Unticked),
-        plan.Remove.Count(r => !r.Item.Unticked));
+        plan.Removals.Count(r => !r.Item.Unticked));
+
+    /// <summary>The ticked songs that are sent again because something of theirs is gone from the iPod.</summary>
+    private static int Repairs(IpodSyncPlan plan) => plan.Repair.Concat(plan.RepairCovers).Count(r => !r.Item.Unticked);
 
     private static string N(int n) => n.ToString("N0", CultureInfo.CurrentCulture);
 
@@ -138,6 +146,24 @@ public static class IpodPreview
         p.TargetBitrate > 0 && p.TargetFormat is AudioFormat.Aac or AudioFormat.Mp3 && p.Action != IpodAction.Rewrap
             ? $"{FormatInfo.ShortName(p.TargetFormat)} {p.TargetBitrate}"
             : FormatInfo.ShortName(p.TargetFormat);
+
+    /// <summary>"Repairs": what is broken on the iPod, a heading for each kind.</summary>
+    private static IpodPreviewSection? RepairSection(IpodSyncPlan plan)
+    {
+        var lines = plan.Repair.Select(r => new IpodPreviewLine(r.Item.Key, r.Item.Label,
+                Conversion(plan, r.Song) is { } c ? "copied again → " + c.Label : "copied again", r.Item.Bytes, !r.Item.Unticked, AlbumOf(r.Song), IpodPageText.MissingFiles))
+            .Concat(plan.RepairCovers.Select(r => new IpodPreviewLine(r.Item.Key, r.Item.Label, "cover sent again", 0, !r.Item.Unticked, AlbumOf(r.Song), IpodPageText.MissingCovers)))
+            .Concat(plan.TidyPlaylists.Select(p => new IpodPreviewLine(null, p.Name.Length == 0 ? "Playlist without a name" : p.Name,
+                TimeFormat.Count(p.Entries, "empty entry removed", "empty entries removed"), 0, true, null, IpodPageText.EmptyEntries)))
+            .Concat(plan.Gone.Select(g => new IpodPreviewLine(g.Item.Key, g.Item.Label, "remove from the iPod's list", 0, !g.Item.Unticked, AlbumOf(g.OnIpod), IpodPageText.MissingAndNotInLibrary)))
+            .Concat(plan.CleanUpCovers is { } c ? [new IpodPreviewLine(c.Item.Key, c.Item.Label, c.Item.Unticked && plan.FreeAfter < c.BytesNeeded ? IpodPageText.NoRoomForCovers(c.BytesNeeded) : null,
+                0, !c.Item.Unticked, null, IpodPageText.UnusedCovers)] : [])
+            .ToList();
+        if (lines.Count == 0) return null;
+        return new IpodPreviewSection(IpodPreviewKind.Repair, "Repairs", lines.Count, true, lines, plan.CleanUpCovers is not null && lines.Count == 1 ? "Covers no song uses take up space." : "Something on the iPod is missing or broken.",
+            lines.Where(l => l.Ticked).Sum(l => l.Bytes) is > 0 and var bytes ? TimeFormat.Size(bytes)
+                : lines.Count == 1 && plan.CleanUpCovers is { Item.Unticked: false } only ? $"frees {TimeFormat.Size(only.BytesFreed)}" : "");
+    }
 
     /// <summary>"Add 12 songs", "Not on the iPod yet. 3 are converted to ALAC." ("to other formats" when they differ).</summary>
     private static IpodPreviewSection? AddSection(IpodSyncPlan plan)
@@ -207,7 +233,7 @@ public static class IpodPreview
     {
         if (plan.Remove.Count == 0) return null;
         var lines = plan.Remove.Select(r => new IpodPreviewLine(r.Item.Key, r.Item.Label,
-            plan.ExtraCopies.ContainsKey(r.OnIpod.DbTrackId) ? "extra copy" : null, r.OnIpod.Size, !r.Item.Unticked, AlbumOf(r.OnIpod))).ToList();
+            plan.ExtraCopies.ContainsKey(r.OnIpod.DbTrackId) ? "extra copy" : null, r.Item.Bytes, !r.Item.Unticked, AlbumOf(r.OnIpod))).ToList();
         const string gone = "Not chosen any more, or no longer in your library.";
         var reason = plan.ExtraCopies.Count == 0 ? gone
             : plan.ExtraCopies.Count >= lines.Count ? IpodPageText.ExtraCopies : "Not chosen any more, no longer in your library, or extra copies.";
@@ -246,9 +272,11 @@ public static class IpodPreview
     private static IpodPreviewSection? KeptOnIpodSection(IpodSyncPlan plan)
     {
         if (plan.Kept.Count == 0) return null;
-        var lines = plan.Kept.Select(r => new IpodPreviewLine(null, IpodSyncPlanner.Label(r.OnIpod), null, r.OnIpod.Size, true, AlbumOf(r.OnIpod))).ToList();
+        var lines = plan.Kept.Select(r => new IpodPreviewLine(null, IpodSyncPlanner.Label(r.OnIpod),
+            plan.MissingFiles.Contains(r.OnIpod.DbTrackId) ? "its file is missing" : null, plan.MissingFiles.Contains(r.OnIpod.DbTrackId) ? 0 : r.OnIpod.Size, true, AlbumOf(r.OnIpod))).ToList();
         return new IpodPreviewSection(IpodPreviewKind.KeptOnIpod, $"{Items(lines, "iPod ")} you chose to keep",
-            lines.Count, false, lines, "They stay on the iPod but aren't matched with your library. Review changes that.", TimeFormat.Size(lines.Sum(l => l.Bytes)));
+            lines.Count, false, lines, "They stay on the iPod but aren't matched with your library. Review changes that.",
+            lines.Sum(l => l.Bytes) is > 0 and var bytes ? TimeFormat.Size(bytes) : "");
     }
 
     private static IpodPreviewSection? SkippedSection(IpodSyncPlan plan)
@@ -290,11 +318,15 @@ public static class IpodPreview
 
     private static IpodPreviewSection? PlaylistsSection(IpodSyncPlan plan)
     {
-        if (plan.Playlists.Count == 0) return null;
+        if (plan.Playlists.Count == 0 && plan.OnTheGo.Count == 0 && plan.DamagedOnTheGo == 0) return null;
         var counts = new[] { (IpodPlaylistAction.Create, "to add"), (IpodPlaylistAction.Update, "to update"), (IpodPlaylistAction.Delete, "to remove") }
-            .Select(x => (n: plan.Playlists.Count(p => p.Action == x.Item1), x.Item2)).Where(x => x.n > 0)
+            .Select(x => (n: plan.Playlists.Count(p => p.Action == x.Item1), x.Item2))
+            .Append((n: plan.OnTheGo.Count, "to keep")).Append((n: plan.DamagedOnTheGo, "that can't be read")).Where(x => x.n > 0)
             .Select(x => $"{x.n.ToString("N0", CultureInfo.CurrentCulture)} {x.Item2}");
-        var lines = plan.Playlists.Select(p => new IpodPreviewLine(null, PlaylistLine(p), null, 0, true)).ToList();
+        var lines = plan.Playlists.Select(p => new IpodPreviewLine(null, PlaylistLine(p), null, 0, true))
+            .Concat(plan.OnTheGo.Select(p => new IpodPreviewLine(null, $"Keep “{p.Name}” ({Songs(p.Songs)})", "made on the iPod", 0, true)))
+            .Concat(plan.DamagedOnTheGo == 0 ? [] : [new IpodPreviewLine(null, "Leave out " + TimeFormat.Count(plan.DamagedOnTheGo, "damaged On-The-Go playlist", "damaged On-The-Go playlists"), "made on the iPod", 0, true)])
+            .ToList();
         return new IpodPreviewSection(IpodPreviewKind.Playlists,
             $"Playlists: {string.Join(", ", counts)}", lines.Count, false, lines,
             "Other playlists on the iPod are left alone.");

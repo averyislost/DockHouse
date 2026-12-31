@@ -35,7 +35,8 @@ internal sealed class IpodWriteSession(string root, IpodDeviceRecordStore record
 
     /// <param name="anyState">For erasing and setting up: the song list may be missing or hold what DockHouse can't merge (then
     /// <see cref="Snapshot"/> isn't read), and damaged notes are left out rather than refused.</param>
-    public Refusal? Open(bool startFresh = false, bool anyState = false)
+    /// <param name="dropPlays">Plays made on the iPod that can't be read are no reason to refuse: the person chose to leave them out.</param>
+    public Refusal? Open(bool startFresh = false, bool anyState = false, bool dropPlays = false)
     {
         progress?.Report(new IpodSyncProgress("Checking your iPod", 0, 0, null));
         _device = anyState ? IpodDevice.Find(root) : IpodDevice.TryOpen(root);
@@ -78,7 +79,7 @@ internal sealed class IpodWriteSession(string root, IpodDeviceRecordStore record
 
         if (anyState) return null;
         Snapshot = IpodSnapshot.Read(root);
-        return Snapshot.Blocker is { } blocker ? new Refusal(AfterRecovery(blocker)) : null;
+        return Snapshot.Blocker is { } blocker && !(dropPlays && Snapshot.PlaysProblem is not null) ? new Refusal(AfterRecovery(blocker)) : null;
     }
 
     /// <summary>Copies the iPod's song list to this PC and returns the folder.</summary>

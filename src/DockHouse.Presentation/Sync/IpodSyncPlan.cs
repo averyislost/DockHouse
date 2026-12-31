@@ -1,5 +1,6 @@
 using DockHouse.Core.Formats;
 using DockHouse.Core.Models;
+using DockHouse.IPod.ArtworkDb;
 using DockHouse.IPod.Device;
 using DockHouse.IPod.ITunesDb;
 
@@ -8,7 +9,8 @@ namespace DockHouse.Presentation.Sync;
 /// <summary>
 /// Everything the planner looks at. <see cref="Playlists"/> are the library playlists to sync (every playlist in
 /// "Entire library" mode, the ticked ones in "Selected" mode; see <see cref="IpodSyncPlanner.PlaylistsToSync"/>).
-/// <see cref="CoverHash"/> is the only way the planner reads a file; it is called only for songs whose file changed.
+/// <see cref="CoverHash"/> is the only way the planner reads a file; it is called only for songs whose file changed
+/// or whose cover is gone from the iPod.
 /// </summary>
 public sealed record IpodSyncInput(
     IReadOnlyList<Track> Library, IReadOnlyList<Playlist> Playlists, IReadOnlySet<long> Chosen,
@@ -35,6 +37,16 @@ public sealed record IpodSyncInput(
     /// passes ALAC songs with their bits/rate refreshed from the file (<see cref="IpodTrackMapper.WithFileAlacFacts"/>).
     /// </summary>
     public Func<Track, IpodPlan> FormatFor { get; init; } = t => FormatInfo.PlanForIpod(t);
+    /// <summary>False for an iPod without a colour screen: it has no covers to repair.</summary>
+    public bool ShowsCovers { get; init; } = true;
+    /// <summary>Sync although the plays made on the iPod can't be read (<see cref="IpodSnapshot.PlaysProblem"/>): they are lost.</summary>
+    public bool DropPlays { get; init; }
+    /// <summary>The picture formats of this model, for clearing out unused covers. Null = not known: they are left alone.</summary>
+    public IReadOnlyList<IthmbFormat>? CoverFormats { get; init; }
+    /// <summary>Unused covers are offered from this many bytes. Lower only in checks.</summary>
+    public long CleanUpCoversFrom { get; init; } = ArtworkCleanup.Worthwhile;
+    /// <summary>Repairs start unticked: with them the sync wouldn't fit, and without them it does. Set by <see cref="IpodSyncPlanner.Plan"/>.</summary>
+    internal bool HoldRepairs { get; init; }
     /// <summary>False when ffmpeg is missing: songs that need converting are skipped with a reason.</summary>
     public bool CanConvert { get; init; } = true;
     /// <summary>Keys the person ticked that the planner would otherwise leave unticked (removals held back when most
@@ -51,7 +63,7 @@ public sealed record IpodSyncInput(
 /// <summary>What the user chose for one iPod song in Review. PairWith's library id is in <see cref="IpodSyncInput.ReviewPairs"/>.</summary>
 public enum ReviewChoice { Keep, Remove, PairWith }
 
-/// <summary>One line in the preview. <see cref="Key"/> ("add:123", "update:123", "replace:123", "reconvert:123", "remove:0x…") is what unticking uses.</summary>
+/// <summary>One line in the preview. <see cref="Key"/> ("add:123", "update:123", "replace:123", "reconvert:123", "repair:123", "cover:123", "remove:0x…", "gone:0x…", "covers:unused") is what unticking uses.</summary>
 public sealed record IpodPlanItem(string Key, string Label, long Bytes, bool Unticked = false);
 
 /// <summary>An iPod song DockHouse can't place: no library candidate (empty list) or more than one.</summary>
@@ -81,9 +93,35 @@ public sealed record IpodSyncPlan
     /// audio, plays/ratings/playlists kept); unticked, the song stays on the iPod as it is.
     /// </summary>
     public IReadOnlyList<(IpodPlanItem Item, Track Song, IpodTrack OnIpod)> Reconvert { get; init; } = [];
-    /// <summary>Everything sent as new audio: <see cref="ReplaceAudio"/>, then <see cref="Reconvert"/>.</summary>
-    public IEnumerable<(IpodPlanItem Item, Track Song, IpodTrack OnIpod)> Replacements => ReplaceAudio.Concat(Reconvert);
+    /// <summary>
+    /// Linked songs whose file is gone from the iPod, keys "repair:{id}": sent again like <see cref="ReplaceAudio"/>, with the song's
+    /// other changes. Unticked, those other changes go as usual (the song is then in <see cref="Update"/> too).
+    /// </summary>
+    public IReadOnlyList<(IpodPlanItem Item, Track Song, IpodTrack OnIpod)> Repair { get; init; } = [];
+    /// <summary>
+    /// Linked songs whose cover is gone from the iPod, keys "cover:{id}": sent again, with the song's other changes. Unticked, those go as usual
+    /// (the song is then in <see cref="Update"/> too).
+    /// </summary>
+    public IReadOnlyList<(IpodPlanItem Item, Track Song, IpodTrack OnIpod)> RepairCovers { get; init; } = [];
+    /// <summary>Everything sent as new audio: <see cref="Repair"/>, <see cref="ReplaceAudio"/>, then <see cref="Reconvert"/>.</summary>
+    public IEnumerable<(IpodPlanItem Item, Track Song, IpodTrack OnIpod)> Replacements => Repair.Concat(ReplaceAudio).Concat(Reconvert);
     public IReadOnlyList<(IpodPlanItem Item, IpodTrack OnIpod)> Remove { get; init; } = [];
+    /// <summary>Songs whose file is gone and that aren't in the library, keys "gone:0x…": off the iPod's list if the person ticks them.</summary>
+    public IReadOnlyList<(IpodPlanItem Item, IpodTrack OnIpod)> Gone { get; init; } = [];
+    /// <summary>Every song that leaves the iPod's list: <see cref="Remove"/>, then <see cref="Gone"/>.</summary>
+    public IEnumerable<(IpodPlanItem Item, IpodTrack OnIpod)> Removals => Remove.Concat(Gone);
+    /// <summary>Unused covers worth clearing out, key "covers:unused": the last step of the sync, in a change of its own. Null = not offered.</summary>
+    public (IpodPlanItem Item, long BytesFreed, long BytesNeeded)? CleanUpCovers { get; init; }
+    /// <summary>Playlists on the iPod with entries for songs that don't exist, and how many: any save takes them out.</summary>
+    public IReadOnlyList<(string Name, int Entries)> TidyPlaylists { get; init; } = [];
+    /// <summary>Playlists made on the iPod (On-The-Go), which any save keeps as ordinary ones, with how many songs each has.</summary>
+    public IReadOnlyList<(string Name, int Songs)> OnTheGo { get; init; } = [];
+    /// <summary>How many of those can't be read, and are set aside.</summary>
+    public int DamagedOnTheGo { get; init; }
+    /// <summary>Why repairs start unticked: so many songs are missing that the disk may be failing (<see cref="IpodSyncPlanner.MassMissing"/>), or no room. Or null.</summary>
+    public string? MissingWarning { get; init; }
+    /// <summary>The iPod songs whose file is gone (persistent ids), whatever happens to them.</summary>
+    public IReadOnlySet<ulong> MissingFiles { get; init; } = new HashSet<ulong>();
     /// <summary>Not-in-library and ambiguous iPod songs, minus the ones kept earlier and the ones paired now.</summary>
     public IReadOnlyList<IpodReviewItem> Review { get; init; } = [];
     /// <summary>iPod songs the user chose to keep in an earlier sync: not asked about again, but Review still shows them.</summary>

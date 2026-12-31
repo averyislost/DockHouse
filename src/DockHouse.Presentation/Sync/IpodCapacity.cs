@@ -18,9 +18,9 @@ public sealed record IpodCapacity(long Capacity, long Music, long Other, long Fr
             free - freeAfter, freeAfter, fits, fits ? 0 : IpodSyncPlan.SpaceReserve - freeAfter);
     }
 
-    /// <summary>The size of the iPod's songs, counting each persistent id once.</summary>
-    public static long MusicBytes(ITunesDatabase db) =>
-        db.Tracks.GroupBy(t => t.DbTrackId).Sum(g => (long)g.First().Size);
+    /// <summary>The size of the iPod's songs, counting each persistent id once and leaving out songs whose file is gone.</summary>
+    public static long MusicBytes(ITunesDatabase db, IReadOnlySet<ulong>? missing = null) =>
+        db.Tracks.GroupBy(t => t.DbTrackId).Where(g => missing?.Contains(g.Key) != true).Sum(g => (long)g.First().Size);
 
     /// <summary>Bar shares 0..1 in order Music, Other, This sync (positive part, at most Free), Free after
     /// (positive part). When they add up to more than 1 the Free share shrinks first, then This sync.</summary>

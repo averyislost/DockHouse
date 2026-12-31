@@ -12,8 +12,12 @@ public static class ArtworkExtractor
         || (fileName.StartsWith("AlbumArt", StringComparison.OrdinalIgnoreCase) && fileName.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Returns the album cover for a track: embedded front cover first, then an image in the same folder.</summary>
-    public static byte[]? TryGetImageBytes(string trackPath)
+    public static byte[]? TryGetImageBytes(string trackPath) => TryGetImageBytes(trackPath, out _);
+
+    /// <param name="failed">A file couldn't be opened or read just now, so "no cover" may not be true.</param>
+    public static byte[]? TryGetImageBytes(string trackPath, out bool failed)
     {
+        failed = false;
         try
         {
             using var file = TagLib.File.Create(trackPath, TagLib.ReadStyle.None);
@@ -25,8 +29,9 @@ public static class ArtworkExtractor
                 if (data is { Length: > 0 }) return data;
             }
         }
-        catch
+        catch (Exception e)
         {
+            failed = e is IOException or UnauthorizedAccessException;
             // Fall through to folder images.
         }
 
@@ -42,8 +47,9 @@ public static class ArtworkExtractor
             var anyAlbumArt = Directory.EnumerateFiles(dir, "AlbumArt*.jpg").FirstOrDefault();
             return anyAlbumArt is null ? null : File.ReadAllBytes(anyAlbumArt);
         }
-        catch
+        catch (Exception e)
         {
+            failed |= e is IOException or UnauthorizedAccessException;
             return null;
         }
     }

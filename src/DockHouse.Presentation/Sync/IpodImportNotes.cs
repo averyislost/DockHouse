@@ -7,7 +7,9 @@ namespace DockHouse.Presentation.Sync;
 /// folder): a sync must not put a second copy there.</param>
 public sealed record IpodImportNotes(IReadOnlyList<IpodSongLink> Songs, IReadOnlyList<IpodPlaylistLink> Playlists, IReadOnlyList<long> KeptOff)
 {
-    public bool Any => Songs.Count + Playlists.Count + KeptOff.Count > 0;
+    /// <summary>Library songs that came from files the iPod's song list doesn't name. No links: the next sync puts them on the iPod.</summary>
+    public IReadOnlyList<long> Unlinked { get; init; } = [];
+    public bool Any => Unlinked.Count + Songs.Count + Playlists.Count + KeptOff.Count > 0;
 
     public void AddTo(IpodDeviceRecord record)
     {
@@ -33,6 +35,8 @@ public sealed record IpodImportNotes(IReadOnlyList<IpodSongLink> Songs, IReadOnl
     public void Tick(IpodSelection selection)
     {
         if (!selection.FollowIpod) selection.SongIds = [.. selection.SongIds.Union(Songs.Select(l => l.LibraryTrackId))];
+        // These aren't songs of the iPod yet, so following what it holds wouldn't tick them.
+        selection.SongIds = [.. selection.SongIds.Union(Unlinked)];
         selection.PlaylistIds = [.. selection.PlaylistIds.Union(Playlists.Select(l => l.LibraryPlaylistId))];
     }
 }

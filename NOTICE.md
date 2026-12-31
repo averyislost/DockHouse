@@ -25,6 +25,8 @@ Reading the iPod's own description (`src/DockHouse.IPod/Device/IpodDescription.c
 the SysInfo page plan in `src/iOpenPod/app/services/device_coordinator.py`, at the same commit.
 The iTunesDB test fixtures in `tests/DockHouse.SelfTest/Fixtures/iTunesDB` are iOpenPod's
 (`tests/fixtures/iTunesDB`), and the `*.iopenpod.json` files are iOpenPod's own parse of them.
+On-The-Go and saved Genius playlists (`IpodPlaylistFiles.cs`, `GeniusPlaylistFile.cs`, `ITunesDbDocument.Genius.cs`) are ported from iOpenPod's
+`src/iPodDB/sidecars` and `src/iPodDB/library`.
 The empty song list for an iPod that has none (`ITunesDbDocument.Empty.cs`) is ported from iOpenPod's
 `src/iPodDB/library/creation.py`; `Fixtures/iPodEmpty.json` holds the lists iOpenPod itself makes.
 

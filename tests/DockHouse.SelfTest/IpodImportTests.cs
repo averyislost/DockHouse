@@ -27,6 +27,7 @@ public static class IpodImportTests
         Trouble(t, dir);
         Playlists(t, dir);
         PlaylistsThatStayApart(t, dir);
+        PlaylistNames(t, dir);
         Ticks(t, dir);
     }
 
@@ -267,11 +268,12 @@ public static class IpodImportTests
         using var r = RealRig(dir, Enumerable.Range(2, 9).ToList());   // without songs 1, 11 and 12
         var mine = r.Library.CreatePlaylist(MixName);
         var outcome = Import(r, Request(r, lists: [Mix]));
-        var made = r.Library.Playlists.Single(p => p.Name == MixName + " 2");
+        var name = $"{MixName} ({IpodPlaylistNames.IpodName(IpodSnapshot.Read(r.Root).Database)})";
+        var made = r.Library.Playlists.Single(p => p.Name == name);
         var titles = r.Library.GetPlaylistTracks(made.Id).Select(x => x.Title).ToList();
         t.True("playlist: same songs, same order, the missing ones copied", titles.SequenceEqual(["Ænigma", "Day After", "zz Last", "The Opening"]), string.Join("|", titles));
         t.True("playlist: one with the same name isn't touched", r.Library.Playlists.Single(p => p.Id == mine.Id).TrackIds.Count == 0);
-        t.True("playlist: says so", outcome.Result.Message == $"Copied 2 songs from your iPod. Imported the playlist \"{MixName} 2\".", outcome.Result.Message);
+        t.True("playlist: says so", outcome.Result.Message == $"Copied 2 songs from your iPod. Imported the playlist \"{name}\".", outcome.Result.Message);
         t.True("playlist: it is linked to the iPod's", r.Records.Load(Identity)!.Playlists.Single() is { IpodPlaylistId: Mix } l && l.LibraryPlaylistId == made.Id && Contents(r).Playlists[0].IsLinked);
         r.Library.DeletePlaylist(mine.Id);
         r.Library.RenamePlaylist(made.Id, MixName);
@@ -306,6 +308,62 @@ public static class IpodImportTests
         t.True("apart: a playlist that couldn't be completed isn't linked, so the iPod's loses nothing", s.Records.Load(Identity) is { Playlists.Count: 0, KeptOffPlaylists.Count: 1 }
             && outcome.Result.Problems.Any(p => p.Contains("without 1 song that couldn't be copied")), string.Join("|", outcome.Result.Problems));
     }
+
+    /// <summary>averyislost's rule for the names of imported playlists, and which of the iPod's are offered.</summary>
+    private static void PlaylistNames(Check t, string dir)
+    {
+        string Name(string? name, string ipod, params string[] library) => IpodPlaylistNames.ForImport(name, ipod, library);
+        t.Equal("names: On-The-Go always gets the iPod's name", "On-The-Go 1 (Gym Nano)", Name("On-The-Go 1", "Gym Nano"));
+        t.Equal("names: also without a number", "On-The-Go (Gym Nano)", Name(" On-The-Go ", "Gym Nano"));
+        t.Equal("names: an ordinary one keeps its name", "Road Trip", Name("Road Trip", "Gym Nano", "Other"));
+        t.Equal("names: … unless the library has one", "Road Trip (Gym Nano)", Name("Road Trip", "Gym Nano", "road trip"));
+        t.Equal("names: the iPod's name isn't added twice", "On-The-Go 1 (Gym Nano)", Name("On-The-Go 1 (Gym Nano)", "Gym Nano", "On-The-Go 1 (Gym Nano)"));
+        t.Equal("names: one that only starts like On-The-Go is ordinary", "On-The-Go Hits", Name("On-The-Go Hits", "Gym Nano"));
+        t.Equal("names: a playlist without a name", "iPod playlist", Name(" ", "Gym Nano"));
+        t.Equal("names: an iPod without a name", "iPod", IpodPlaylistNames.IpodName(new ITunesDatabase { Header = IpodSyncScenarioHeader(dir), DatasetTypes = [], Tracks = [], Playlists = [], Albums = [] }));
+
+        // Two iPods with the same name, one library.
+        using var r = RealRig(dir, Enumerable.Range(1, 12).ToList());
+        var ipod = IpodPlaylistNames.IpodName(IpodSnapshot.Read(r.Root).Database);
+        File.WriteAllBytes(Path.Combine(r.Root, "iPod_Control", "iTunes", "OTGPlaylistInfo"), IpodPlaylistFilesTests.OnTheGo(5, 0, 3));
+        for (var n = 0; n < 2; n++)
+        {
+            var first = Input(r);
+            t.True("names: sync " + (n + 1), r.Runner.Run(r.Root, IpodSyncPlanner.Plan(first), first).Synced);
+        }
+        IpodListedPlaylist? Listed(string name) => Contents(r).Playlists.SingleOrDefault(p => p.Name == name);
+        var onTheGo = Listed("On-The-Go 1");
+        t.True("names: an On-The-Go playlist the sync kept can be imported", onTheGo is { LibraryPlaylist: null, CanLink: true });
+        Import(r, Request(r, lists: [onTheGo!.Id]));
+        t.True("names: it is there with the iPod's name", r.Library.Playlists.Any(p => p.Name == $"On-The-Go 1 ({ipod})" && p.TrackIds.Count == 3), string.Join("|", r.Library.Playlists.Select(p => p.Name)));
+        var input = Input(r);
+        var result = r.Runner.Run(r.Root, IpodSyncPlanner.Plan(input), input);
+        t.True("names: the next sync gives the iPod's copy that name, and nothing is left to do", result is { Synced: true, Problems.Count: 0 } && Listed($"On-The-Go 1 ({ipod})") is { IsLinked: true }
+            && Listed("On-The-Go 1") is null && IpodPreview.IsEmpty(IpodSyncPlanner.Plan(Input(r))), result.Message + IpodPreview.Summary(IpodSyncPlanner.Plan(Input(r))));
+
+        // As another iPod of that name: nothing linked, its own On-The-Go 1 and Mix.
+        using var s = RealRig(dir, Enumerable.Range(1, 12).ToList());
+        var other = s.Library.CreatePlaylist($"On-The-Go 1 ({ipod})");
+        s.Library.AddToPlaylist(other.Id, [s.Songs[7].Id, s.Songs[8].Id]);
+        var mix = s.Library.CreatePlaylist(MixName);
+        s.Library.AddToPlaylist(mix.Id, [s.Songs[2].Id]);
+        File.WriteAllBytes(Path.Combine(s.Root, "iPod_Control", "iTunes", "OTGPlaylistInfo"), IpodPlaylistFilesTests.OnTheGo(0, 1));
+        IpodLibrarySave.Open(s.Root).Save(new IpodChangeSet(), Convert.FromHexString(GuidHex));
+        var lists = Contents(s).Playlists.Where(p => p.Name is "On-The-Go 1" or MixName).ToList();
+        t.True("names: another iPod's lists of the same names are offered, as their songs differ", lists.Count == 2 && lists.All(p => p.LibraryPlaylist is null), string.Join("|", lists.Select(p => p.Name + p.LibraryPlaylist?.Name)));
+        Import(s, Request(s, lists: lists.Select(p => p.Id).ToList()));
+        var names = s.Library.Playlists.Select(p => p.Name).ToList();
+        t.True("names: … and get names of their own", names.Contains($"On-The-Go 1 ({ipod}) 2") && names.Contains($"{MixName} ({ipod})") && s.Library.Playlists.Single(p => p.Id == mix.Id).TrackIds.Count == 1
+            && s.Library.Playlists.Single(p => p.Id == other.Id).TrackIds.Count == 2, string.Join("|", names));
+
+        // The same list under the same name is still the same one.
+        using var u = RealRig(dir, Enumerable.Range(1, 12).ToList());
+        var ids = Contents(u) is var c ? c.Playlists.Single(p => p.Id == Mix).Songs.Select(id => c.InLibrary[id]).ToList() : [];
+        u.Library.AddToPlaylist(u.Library.CreatePlaylist(MixName).Id, ids.Take(3).ToList());
+        t.True("names: a library playlist with most of the songs counts as the same", Contents(u).Playlists.Single(p => p.Id == Mix).LibraryPlaylist is not null);
+    }
+
+    private static ITunesDbHeader IpodSyncScenarioHeader(string dir) => ITunesDbReader.ReadFile(Path.Combine(dir, "mm-style.itdb")).Header;
 
     /// <summary>"Selected music": what was imported is ticked, so that a sync doesn't take it off the iPod.</summary>
     private static void Ticks(Check t, string dir)

@@ -13,10 +13,10 @@ namespace DockHouse.SelfTest;
 /// </summary>
 public static class IpodSyncBatchTests
 {
-    private static readonly IpodPlan Mp3 = new(IpodAction.ToMp3, AudioFormat.Mp3, 192, "MP3 192");
+    internal static readonly IpodPlan Mp3 = new(IpodAction.ToMp3, AudioFormat.Mp3, 192, "MP3 192");
 
     /// <summary>Writes a tiny MP3 for every song, except <paramref name="failId"/>; can hold each conversion briefly.</summary>
-    private sealed class Mp3Converter(long failId = -1) : IAudioConverter
+    internal sealed class Mp3Converter(long failId = -1) : IAudioConverter
     {
         public int Calls;
 
@@ -175,21 +175,23 @@ public static class IpodSyncBatchTests
             && next.Remove.Count == 0 && next.Update.Count == 0);
     }
 
-    /// <summary>Batch 2's save fails (a song file vanished): batch 1 stays, with a consistent record, and the result says so.</summary>
+    /// <summary>Batch 2's save fails (another program holds the song list): batch 1 stays, with a consistent record, and the result says so.</summary>
     private static void LaterSaveFails(Check t, string dir)
     {
         var (r, runner, temp, _) = Make(dir, new Mp3Converter());
         using var _r = r;
-        var input = Converting(r, copy: [205]);   // song 205 is copied as it is, so its file is read at the save
+        var input = Converting(r);
         var plan = IpodSyncPlanner.Plan(input);
-        var gone = false;
+        FileStream? held = null;
         var result = runner.Run(r.Root, plan, input, new Reporter(p =>
         {
-            if (!gone && p.Step == IpodSyncRunner.ConvertingStep(4, 7)) { gone = true; File.Delete(r.Songs[205].Path); }
+            if (held is null && p.Step == IpodSyncRunner.ConvertingStep(4, 7))
+                held = new FileStream(IpodSongList.PathOn(r.Root), FileMode.Open, FileAccess.Read, FileShare.None);
         }));
+        held?.Dispose();
         t.True("later save fails: a partial sync, with what was added",
             result is { Synced: true, Incomplete: true, Added: 3 }
-            && result.Message == $"3 of 7 songs were added before the sync stopped (\"{r.Songs[205].DisplayTitle}\" can't go on the iPod: the file is missing). Sync again to add the rest.",
+            && result.Message == $"3 of 7 songs were added before the sync stopped (a file couldn't be read or written). Sync again to add the rest.",
             result.Message + " | " + string.Join("; ", result.Problems));
         t.True("later save fails: the message holds no file path", !result.Message.Contains(r.Work) && !result.Message.Contains(":\\"));
         t.True("later save fails: what stopped it is in the problems", result.Problems.Any(p => p.StartsWith("What stopped the sync: ")));
@@ -199,10 +201,9 @@ public static class IpodSyncBatchTests
         t.True("later save fails: the record from batch 1 matches the iPod",
             record.Fingerprint == after.Fingerprint && record.Songs.Count == 15
             && record.Songs.All(l => after.Database.Tracks.Any(x => x.DbTrackId == l.IpodPersistentId)));
-        var next = IpodSyncPlanner.Plan(Converting(r, copy: [205]));
-        t.True("later save fails: the next plan adds the rest (the missing song is skipped)",
-            next.Add.Select(a => a.Song.Id).Order().SequenceEqual(new[] { 203, 204, 206 }.Select(n => r.Songs[n].Id).Order())
-            && next.Skipped.Any(s => s.Song.Id == r.Songs[205].Id), $"add {next.Add.Count} skipped {next.Skipped.Count}");
+        var next = IpodSyncPlanner.Plan(Converting(r));
+        t.True("later save fails: the next plan adds the rest",
+            next.Add.Select(a => a.Song.Id).Order().SequenceEqual(new[] { 203, 204, 205, 206 }.Select(n => r.Songs[n].Id).Order()), $"add {next.Add.Count} skipped {next.Skipped.Count}");
         t.True("later save fails: no converted files are left behind", !Directory.EnumerateFileSystemEntries(temp).Any());
     }
 

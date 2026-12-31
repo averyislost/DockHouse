@@ -56,7 +56,7 @@ public sealed class IpodAccess : IIpodAccess
         // Any trouble telling the model (odd SysInfo, USB query failing) leaves it unknown: the page still loads and
         // Sync stays off with the "doesn't recognise" reason.
         catch (Exception e) when (e is not OperationCanceledException) { model = IpodModelResult.Unknown; }
-        return new IpodLook(snapshot, NameOf(snapshot, root), FormatOf(root), IpodCapacity.MusicBytes(snapshot.Database), identity, problem)
+        return new IpodLook(snapshot, NameOf(snapshot, root), FormatOf(root), IpodCapacity.MusicBytes(snapshot.Database, snapshot.Check.MissingFiles), identity, problem)
         {
             Model = model,
         };

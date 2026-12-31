@@ -65,7 +65,7 @@ public static class IpodBackup
     }
 
     /// <summary>The disk or its file table is damaged: ERROR_CRC, ERROR_SECTOR_NOT_FOUND, ERROR_IO_DEVICE, ERROR_FILE_CORRUPT, ERROR_DISK_CORRUPT.</summary>
-    private static bool IsDiskError(IOException e) => (e.HResult & 0xFFFF) is 23 or 27 or 1117 or 1392 or 1393;
+    internal static bool IsDiskError(IOException e) => (e.HResult & 0xFFFF) is 23 or 27 or 1117 or 1392 or 1393;
 
     private static void ReadToEnd(string file)
     {

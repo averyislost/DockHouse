@@ -204,9 +204,9 @@ public partial class MainWindow : Window
                 });
                 if (page.SyncCommand.CanExecute(null)) page.SyncCommand.Execute(null);
                 break;
-            case "ipod-overview" or "ipod-overview-open":
+            case "ipod-overview" or "ipod-overview-open" or "ipod-repair-overview":
                 await page.WhenIdleAsync();
-                if (mode == "ipod-overview-open") _ = Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () =>
+                if (mode is "ipod-overview-open" or "ipod-repair-overview") _ = Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () =>
                 {
                     if (OwnedWindows.OfType<IpodOverviewWindow>().FirstOrDefault()?.DataContext is not Presentation.ViewModels.IpodOverviewViewModel { Rows.Count: > 0 } o) return;
                     o.Rows[0].IsExpanded = true;

@@ -117,10 +117,10 @@ public static class IpodSnapshotTests
             t.Equal("snapshot playlists equal what a save writes (dataset 2 repaired)", Lists(saved), Lists(mismatchSnap.Database));
 
             var blocked = MakeIpod();
-            File.WriteAllText(Path.Combine(blocked, "iPod_Control", "iTunes", "OTGPlaylistInfo"), "x");
+            File.WriteAllText(Path.Combine(blocked, "iPod_Control", "iTunes", "iTunesStats"), "x");
             var blockedBefore = TreeHash(blocked);
             var blockedSnap = IpodSnapshot.Read(blocked);
-            t.True("an On-The-Go playlist file is reported as a blocker", blockedSnap.Blocker is not null && blockedSnap.Blocker.Contains("OTGPlaylistInfo"));
+            t.True("a file with plays of an unknown kind is reported as a blocker", blockedSnap.Blocker is not null && blockedSnap.Blocker.Contains("iTunesStats"));
             var openMessage = "";
             try { IpodLibrarySave.Open(blocked); } catch (NotSupportedException e) { openMessage = e.Message; }
             t.Equal("the blocker uses the same wording as Open", openMessage, blockedSnap.Blocker);

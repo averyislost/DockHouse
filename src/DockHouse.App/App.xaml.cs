@@ -109,7 +109,7 @@ public partial class App : Application
             // practice run never saves to the real library.json or ArtworkCache. Both go with the temp folder on exit.
             libraryFolder = Directory.CreateDirectory(Path.Combine(_debugFolder!, "library")).FullName;
             // DOCKHOUSE_DEBUG_LIBRARY=50000: made-up songs (added below) instead of a copy of the real library.
-            if (MadeUpSongCount() == 0 && PracticeOpen != "checkup-made-up")
+            if (MadeUpSongCount() == 0 && PracticeOpen is not ("checkup-made-up" or "ipod-repair" or "ipod-repair-overview"))
                 foreach (var f in Directory.GetFiles(DataFolder, "library*.json"))
                     File.Copy(f, Path.Combine(libraryFolder, Path.GetFileName(f)));
             artworkFolder = Path.Combine(_debugFolder!, "ArtworkCache");
@@ -142,6 +142,7 @@ public partial class App : Application
 
 #if DEBUG
         if (IsPracticeMode && MadeUpSongCount() is > 0 and var made) _library.AddOrUpdateFromScan(MadeUpSongs(made));
+        if (PracticeOpen is "ipod-repair" or "ipod-repair-overview") _library.AddOrUpdateFromScan(Practice.BrokenIpod.Songs(Path.Combine(_debugFolder!, "repair-music")));
         if (PracticeOpen == "checkup-made-up") _library.AddOrUpdateFromScan(Practice.CheckupSongs.Create(Path.Combine(_debugFolder!, "checkup-music")));
 #endif
         var scanner = new LibraryScanner(_library);
@@ -328,6 +329,7 @@ public partial class App : Application
         // Songs copied from the practice iPod go to this run's temp folder, never to the real music folder.
         settings.IpodImportFolder = Directory.CreateDirectory(Path.Combine(_debugFolder!, "ipod-music")).FullName;
         var options = new IpodPageOptions { Trace = Log.Info, Settings = settings, SaveSettings = saveSettings };
+        if (PracticeOpen is "ipod-repair" or "ipod-repair-overview") options = options with { CleanUpCoversFrom = 1 };
         _viewModel!.AttachIpods(watcher, r => new IpodPageViewModel(r, library, access, ui, options));
         watcher.Start();
         if (PracticeOpen is "cd" or "cd-play" or "cd-import" or "cd-cover") AttachPracticeCd(library, access, ui, settings, saveSettings, cdPlayback);

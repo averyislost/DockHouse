@@ -25,4 +25,21 @@ public static class IpodSongList
             if (Path.Combine(itunesFolder, name) is var path && File.Exists(path)) return (name, File.ReadAllBytes(path));
         return null;
     }
+
+    /// <summary>
+    /// Files with plays that DockHouse can't add: of a kind it doesn't read (iTunesStats, an iPod shuffle's), or beside the one
+    /// <see cref="ReadPlays"/> gives, as both could hold the same plays.
+    /// </summary>
+    internal static IReadOnlyList<string> OtherPlays(string itunesFolder)
+    {
+        var read = new[] { PlayCountsFile.FileName, PlayCountsPlist.FileName }.FirstOrDefault(n => File.Exists(Path.Combine(itunesFolder, n)));
+        return Directory.EnumerateFiles(itunesFolder).Select(f => Path.GetFileName(f)!).Where(name => !name.Equals(read, StringComparison.OrdinalIgnoreCase)
+                && !name.EndsWith(".bak", StringComparison.OrdinalIgnoreCase) && !name.EndsWith(".backup", StringComparison.OrdinalIgnoreCase)
+                && (name.StartsWith("playcounts", StringComparison.OrdinalIgnoreCase) || name.StartsWith("itunesstats", StringComparison.OrdinalIgnoreCase)))
+            .Order(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>What <see cref="OtherPlays"/> means for a sync, or null.</summary>
+    internal static string? OtherPlaysProblem(string itunesFolder) => OtherPlays(itunesFolder) is [var name, ..]
+        ? $"The iPod has a \"{name}\" file with plays that DockHouse can't add to the others." : null;
 }

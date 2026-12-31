@@ -375,7 +375,7 @@
                 <StackPanel Visibility="{Binding ShowsSync, Converter={StaticResource BoolToVis}}">
                 <!-- ================= Notices ================= -->
                 <Border Background="{DynamicResource NoticeBackground}" CornerRadius="8" Padding="14,10" Margin="0,12,0,0"
-                        Visibility="{Binding Notices.Count, Converter={StaticResource NotEmptyToVis}}">
+                        Visibility="{Binding HasNotices, Converter={StaticResource BoolToVis}}">
                     <StackPanel>
                         <ItemsControl ItemsSource="{Binding Notices}">
                             <ItemsControl.ItemTemplate>
@@ -384,6 +384,21 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <!-- Plays on the iPod that can't be read stop a sync, unless the person leaves them out. -->
+                        <WrapPanel Visibility="{Binding PlaysNotice, Converter={StaticResource NotEmptyToVis}}">
+                            <TextBlock Text="{Binding PlaysNotice}" Foreground="{DynamicResource NoticeText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,2" />
+                            <Button Style="{StaticResource LinkButton}" Command="{Binding SyncWithoutPlaysCommand}" Foreground="{DynamicResource NoticeText}" Padding="6,2">
+                                <TextBlock Text="Sync without those plays…" TextDecorations="Underline" />
+                            </Button>
+                        </WrapPanel>
+                        <!-- Files the song list doesn't name: only information, with a way to look at them. -->
+                        <WrapPanel Visibility="{Binding UnlistedNotice, Converter={StaticResource NotEmptyToVis}}">
+                            <TextBlock Text="{Binding UnlistedNotice}" Foreground="{DynamicResource NoticeText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,2" />
+                            <Button Style="{StaticResource LinkButton}" Command="{Binding ShowUnlistedCommand}" Foreground="{DynamicResource NoticeText}" Padding="6,2"
+                                    AutomationProperties.Name="Show the music files that aren't in the iPod's song list">
+                                <TextBlock Text="Show" TextDecorations="Underline" />
+                            </Button>
+                        </WrapPanel>
                         <Button Style="{StaticResource LinkButton}" Command="{Binding StartFreshCommand}" HorizontalAlignment="Left" Margin="-8,4,0,0"
                                 Foreground="{DynamicResource NoticeText}"
                                 Visibility="{Binding CanStartFresh, Converter={StaticResource BoolToVis}}">

@@ -23,6 +23,15 @@ public static partial class IpodSyncPlanner
 {
     public static IpodSyncPlan Plan(IpodSyncInput input)
     {
+        var plan = PlanOnce(input);
+        if (plan.Fits || !plan.Repair.Concat(plan.RepairCovers).Any(r => !r.Item.Unticked)) return plan;
+        // Repairs must never be what keeps an iPod from syncing.
+        var without = PlanOnce(input with { HoldRepairs = true });
+        return without.Fits ? without with { MissingWarning = without.MissingWarning ?? IpodPageText.RepairsDontFit } : plan;
+    }
+
+    private static IpodSyncPlan PlanOnce(IpodSyncInput input)
+    {
         if ((input.Selection ?? input.Record?.Selection)?.GuestsInTitles == true) input = WithGuestsInTitles(input);
         var w = new Work(input);
         w.LinkFromRecord();
@@ -65,6 +74,9 @@ public static partial class IpodSyncPlanner
     /// <summary>More than this many songs gone from the library (and over half of the synced ones) counts as "most are gone".</summary>
     private const int MassGoneMinimum = 20;
 
+    /// <summary>More songs missing than this and the repairs wait for the person: the disk may be failing.</summary>
+    public const int MassMissing = 25;
+
     internal static string Label(Track t) => string.IsNullOrWhiteSpace(t.Artist) ? t.DisplayTitle : $"{t.DisplayTitle} - {t.Artist}";
 
     internal static string Label(IpodTrack p) =>
@@ -75,6 +87,21 @@ public static partial class IpodSyncPlanner
 
     /// <summary>The key of a song's re-convert line (same audio, sent again in the format now chosen).</summary>
     public static string ReconvertKey(long libraryId) => $"reconvert:{libraryId}";
+
+    /// <summary>The key of a song whose file is gone from the iPod and is sent again.</summary>
+    public static string RepairKey(long libraryId) => $"repair:{libraryId}";
+
+    /// <summary>The key of a song whose cover is gone from the iPod and is sent again.</summary>
+    public static string CoverKey(long libraryId) => $"cover:{libraryId}";
+
+    /// <summary>The key of clearing out the covers no song uses.</summary>
+    public const string UnusedCoversKey = "covers:unused";
+
+    /// <summary>About what one cover takes on an iPod classic, in all its sizes.</summary>
+    private const long CoverBytes = 300_000;
+
+    /// <summary>The key of an iPod song whose file is gone and that isn't in the library.</summary>
+    public static string GoneKey(ulong persistentId) => $"gone:0x{persistentId:x16}";
 
     /// <summary>Whether the tags DockHouse would send differ from what the iPod has now (used for links with no history).</summary>
     internal static bool DiffersOnIpod(Track t, IpodTrack p) => DifferencesOnIpod(t, p).Count > 0;
@@ -151,6 +178,8 @@ public static partial class IpodSyncPlanner
         /// <summary>Plays outcome of every linked song (by persistent id), changed or not.</summary>
         public readonly Dictionary<ulong, PlaysOutcome> Outcomes = [];
         public readonly Dictionary<long, string?> NewCovers = [];
+        /// <summary>Songs whose cover is gone from the iPod (<see cref="IpodSyncPlan.RepairCovers"/>).</summary>
+        public readonly List<(IpodPlanItem, Track, IpodTrack)> Covers = [];
         /// <summary>Cover hashes read this plan (songs whose file changed), by library id.</summary>
         public readonly Dictionary<long, string?> CoverNow = [];
         /// <summary>Linked songs whose file changed but have nothing to send: the record just takes the new file facts.</summary>
@@ -203,10 +232,10 @@ public static partial class IpodSyncPlanner
         }
 
         /// <summary>New audio for a linked song: a changed file ("replace:{id}") or a re-convert (<see cref="ReconvertKey"/>).</summary>
-        public void ReplaceSong(Track t, IpodTrack song, string? key = null)
+        public void ReplaceSong(Track t, IpodTrack song, string? key = null, bool forceUnticked = false)
         {
             Formats[t.Id] = PlanOf(t);
-            Replace.Add((Item(key ?? $"replace:{t.Id}", Label(t), IpodBytes(t)), t, song));
+            Replace.Add((Item(key ?? $"replace:{t.Id}", Label(t), IpodBytes(t), forceUnticked), t, song));
         }
 
         public IpodPlanItem Item(string key, string label, long bytes, bool forceUnticked = false) =>
@@ -214,13 +243,76 @@ public static partial class IpodSyncPlanner
 
         public static bool IsTicked(IpodPlanItem item) => !item.Unticked;
 
+        /// <summary>The song's file isn't on the iPod any more.</summary>
+        public bool IsMissing(IpodTrack p) => In.Ipod.Check.MissingFiles.Contains(p.DbTrackId);
+
+        /// <summary>What the song takes on the iPod now: nothing when its file is gone, whatever the list says.</summary>
+        private long BytesNow(IpodTrack p) => IsMissing(p) ? 0 : p.Size;
+
+        private bool ManyMissing => In.Ipod.Check.MissingFiles.Count > MassMissing;
+
+        /// <summary>A song that is only a line in the iPod's list, and isn't in the library: offered, never ticked by itself.</summary>
+        private void OfferGone(IpodTrack p)
+        {
+            Handled.Add(p.DbTrackId);
+            Remove.Add((Item(GoneKey(p.DbTrackId), Label(p), 0, forceUnticked: true), p));
+        }
+
+        /// <summary>
+        /// Sends a missing song again. True when that is all there is to do for it: its new audio brings the other changes along, or it
+        /// can't be sent. False (nothing missing, or unticked) = go on as usual.
+        /// </summary>
+        private bool Repaired(Track t, IpodTrack song)
+        {
+            if (!IsMissing(song)) return false;
+            if (WhyNot(t) is { } reason)
+            {
+                NewCovers.Remove(t.Id);
+                Skipped.Add((t, PlanOf(t), reason));
+                return true;
+            }
+            ReplaceSong(t, song, RepairKey(t.Id), forceUnticked: ManyMissing || In.HoldRepairs);
+            return IsTicked(Replace[^1].Item1);
+        }
+
+        /// <summary>
+        /// The library's cover for a song whose cover is gone from the iPod: its picture isn't there, or the iPod shows none though one was sent.
+        /// Null when nothing is wrong, or there is nothing to send.
+        /// </summary>
+        private string? LostCover(Track t, IpodTrack song, IpodSongLink? last)
+        {
+            var known = last?.CoverHash;
+            // The notes hold the cover of songs that were only matched too, which the iPod may never have had: only what DockHouse sent can be lost.
+            var later = known?.StartsWith(IpodSongLink.LaterCover, StringComparison.Ordinal) == true;
+            var sent = last?.SentAs is not null && known is not null && known != IpodSongLink.NoCover && !later && !known.StartsWith(IpodSongLink.BadCover, StringComparison.Ordinal);
+            // With a damaged list of covers none can be sent, so nothing is offered.
+            if (!In.ShowsCovers || later && In.Ipod.Check.CoverListDamaged) return null;
+            if (!later && !In.Ipod.Check.BrokenCovers.Contains(song.DbTrackId) && (song.HasArtwork || !sent)) return null;
+            if (!CoverNow.TryGetValue(t.Id, out var cover)) cover = In.CoverHash(t);
+            if (cover is null || known == IpodSongLink.BadCover + cover) return null;
+            return CoverNow[t.Id] = cover;
+        }
+
+        /// <summary>Sends a cover again, with the song's other changes. True when that is all there is to do for it.</summary>
+        private bool CoverRepaired(Track t, IpodTrack song, string? lost, bool changed)
+        {
+            if (lost is null) return false;
+            if (!IsMissing(song))      // a missing song's new audio brings its cover
+            {
+                Covers.Add((Item(CoverKey(t.Id), Label(t), 0, forceUnticked: In.HoldRepairs), t, song));
+                if (IsTicked(Covers[^1].Item1)) return true;
+            }
+            if (!changed) NewCovers.Remove(t.Id);
+            return false;
+        }
+
         public void RemoveSong(IpodTrack p, bool forceUnticked = false)
         {
             Handled.Add(p.DbTrackId);
             // A key in both Ticked and Unticked stays held (untick wins), and the warning still clears for it.
             var key = RemoveKey(p.DbTrackId);
             AnyForcedUnticked |= forceUnticked && !In.Ticked.Contains(key);
-            Remove.Add((Item(key, Label(p), p.Size, forceUnticked), p));
+            Remove.Add((Item(key, Label(p), BytesNow(p), forceUnticked), p));
         }
 
         /// <summary>Persistent ids of the iPod songs whose removal is ticked.</summary>
@@ -399,6 +491,8 @@ public static partial class IpodSyncPlanner
                 var free = candidates.Where(c => !LinkedLibrary.Contains(c.Id)).ToList();
                 var released = false;
                 if (isKept) Kept.Add(new IpodReviewItem(song, free, KeptBefore: true));
+                // Nothing to keep and nothing to pair it with: a line in the list without a song.
+                else if (IsMissing(song) && candidates.Count == 0 && Choice(song) != ReviewChoice.Remove) OfferGone(song);
                 else
                 {
                     Review.Add(new IpodReviewItem(song, free));
@@ -452,6 +546,9 @@ public static partial class IpodSyncPlanner
                 }
                 else if (link.Last is null)
                 {
+                    var lost = LostCover(t, song, null);
+                    if (lost is not null) NewCovers[t.Id] = lost;
+                    if (Repaired(t, song)) continue;
                     // Found again after being removed and added back: a different audio file (an upgraded rip) is sent
                     // as new audio. The plays baseline stays "no last sync", so the iPod's plays since then aren't lost.
                     if (RelinkedFrom.TryGetValue(song.DbTrackId, out var old)
@@ -460,11 +557,15 @@ public static partial class IpodSyncPlanner
                         if (WhyNot(t) is { } reason) Skipped.Add((t, PlanOf(t), reason));
                         else ReplaceSong(t, song);
                     }
+                    else if (CoverRepaired(t, song, lost, changed: false)) continue;
                     else if (DiffersOnIpod(t, song)) Update.Add((Item($"update:{t.Id}", Label(t), 0), t, song));
                 }
                 else PlanChanges(t, song, link.Last);
             }
         }
+
+        private static string Plain(string coverHash) =>
+            new[] { IpodSongLink.BadCover, IpodSongLink.LaterCover }.FirstOrDefault(p => coverHash.StartsWith(p, StringComparison.Ordinal)) is { } mark ? coverHash[mark.Length..] : coverHash;
 
         private void PlanChanges(Track t, IpodTrack song, IpodSongLink last)
         {
@@ -475,9 +576,12 @@ public static partial class IpodSyncPlanner
                 var cover = CoverNow[t.Id] = In.CoverHash(t);
                 // Never looked at before: the file may have changed for another reason (its stars are written into it), so the cover counts
                 // as new only when the iPod shows none.
-                coverChanged = last.CoverHash is { } known ? (cover ?? IpodSongLink.NoCover) != known : cover is not null && !song.HasArtwork;
+                coverChanged = last.CoverHash is { } known ? (cover ?? IpodSongLink.NoCover) != Plain(known) : cover is not null && !song.HasArtwork;
                 if (coverChanged) NewCovers[t.Id] = cover;
             }
+            var lost = LostCover(t, song, last);
+            if (lost is not null) NewCovers[t.Id] = lost;
+            if (Repaired(t, song)) return;
             var audioChanged = last.AudioKey != IpodSongFacts.AudioKey(t) || last.LyricsHash != t.LyricsHash;
             if (audioChanged)
             {
@@ -497,6 +601,7 @@ public static partial class IpodSyncPlanner
                 ReplaceSong(t, song, ReconvertKey(t.Id));
                 if (IsTicked(Replace[^1].Item1)) return;
             }
+            if (CoverRepaired(t, song, lost, coverChanged)) return;
             if (coverChanged || last.TagHash != IpodSongFacts.TagHash(t))
                 Update.Add((Item($"update:{t.Id}", Label(t), 0), t, song));
             else if (fileChanged)
@@ -589,11 +694,19 @@ public static partial class IpodSyncPlanner
             var (add, remove, free, big) = Space();
             var byPid = IpodSongs.ToDictionary(p => p.DbTrackId);
             var newLinks = NewLinks();
+            static bool Is(IpodPlanItem item, string kind) => item.Key.StartsWith(kind, StringComparison.Ordinal);
+            var names = In.Ipod.Database.Playlists.GroupBy(p => p.PlaylistId).ToDictionary(g => g.Key, g => g.First().Name ?? "");
             return new IpodSyncPlan
             {
-                Add = Add, Update = Update, Remove = Remove,
-                ReplaceAudio = Replace.Where(r => !r.Item1.Key.StartsWith("reconvert:", StringComparison.Ordinal)).ToList(),
-                Reconvert = Replace.Where(r => r.Item1.Key.StartsWith("reconvert:", StringComparison.Ordinal)).ToList(), Review = Review, Skipped = Skipped,
+                Add = Add, Update = Update,
+                Remove = Remove.Where(r => !Is(r.Item1, "gone:")).ToList(), Gone = Remove.Where(r => Is(r.Item1, "gone:")).ToList(),
+                Repair = Replace.Where(r => Is(r.Item1, "repair:")).ToList(), ReplaceAudio = Replace.Where(r => Is(r.Item1, "replace:")).ToList(),
+                Reconvert = Replace.Where(r => Is(r.Item1, "reconvert:")).ToList(), RepairCovers = Covers,
+                CleanUpCovers = CleanUpCovers(free),
+                OnTheGo = In.Ipod.OnTheGo, DamagedOnTheGo = In.Ipod.DamagedOnTheGo,
+                TidyPlaylists = In.Ipod.Check.EmptyEntries.Select(e => (names.GetValueOrDefault(e.Key, ""), e.Value)).ToList(),
+                MissingFiles = In.Ipod.Check.MissingFiles,
+                MissingWarning = ManyMissing ? IpodPageText.ManyMissing(In.Ipod.Check.MissingFiles.Count) : null, Review = Review, Skipped = Skipped,
                 Kept = Kept, ExtraCopies = Extra.ToDictionary(x => x.Song.DbTrackId, x => x.LibraryId),
                 PlaysAndRatings = Plays, Playlists = playlists, NewLinks = newLinks, LinksAfter = LinksAfter(newLinks),
                 NewCoverHashes = NewCovers, Formats = Formats, OnIpod = Links.ToDictionary(l => l.Value.LibraryId, l => byPid[l.Key]),
@@ -605,6 +718,13 @@ public static partial class IpodSyncPlanner
             };
         }
 
+        /// <summary>Its room isn't counted in the plan: it is freed last, so nothing else in this sync can use it.</summary>
+        private (IpodPlanItem, long, long)? CleanUpCovers(long freeAfter)
+        {
+            if (In.Ipod.Check.UnusedCovers is not { } unused || unused.BytesFreed < In.CleanUpCoversFrom || In.CoverFormats is not { } model || !unused.Fits(model)) return null;
+            return (Item(UnusedCoversKey, IpodPageText.FreeUpCovers(unused.BytesFreed), 0, forceUnticked: freeAfter < unused.BytesNeeded), unused.BytesFreed, unused.BytesNeeded);
+        }
+
         /// <summary>
         /// Free after = free + removed + old size of replaced − added − new size of replaced (ticked items only). Added and
         /// new sizes are the items' bytes: the file size for a copy, the estimate for a conversion.
@@ -613,12 +733,14 @@ public static partial class IpodSyncPlanner
         {
             var add = Add.Where(a => IsTicked(a.Item1)).Sum(a => a.Item1.Bytes);
             var removing = Remove.Where(r => IsTicked(r.Item1)).ToList();
-            var remove = removing.Sum(r => (long)r.Item2.Size);
+            var remove = removing.Sum(r => BytesNow(r.Item2));
             var replaced = Replace.Where(r => IsTicked(r.Item1)).ToList();
-            var oldBytes = replaced.Sum(r => (long)r.Item3.Size);
+            var oldBytes = replaced.Sum(r => BytesNow(r.Item3));
             var newBytes = replaced.Sum(r => r.Item1.Bytes);
-            var free = In.Ipod.FreeBytes + remove + oldBytes - add - newBytes;
-            var big = removing.Count > 25 || (long)removing.Count * 20 > IpodSongs.Count;
+            var covers = Covers.Where(c => IsTicked(c.Item1)).Select(c => NewCovers[c.Item2.Id]).Distinct().Count() * CoverBytes;
+            var free = In.Ipod.FreeBytes + remove + oldBytes - add - newBytes - covers;
+            var leaving = removing.Count(r => !IsMissing(r.Item2));
+            var big = leaving > 25 || (long)leaving * 20 > IpodSongs.Count;
             return (add, remove, free, big);
         }
     }

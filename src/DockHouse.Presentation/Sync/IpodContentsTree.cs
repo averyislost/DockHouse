@@ -20,6 +20,18 @@ public static class IpodContentsTree
     }
 
     public static IReadOnlyList<IpodOverviewNode> Make(IReadOnlyList<IpodOnlySong> songs, Func<IpodOnlySong, bool> ticked) =>
+        [.. Unlisted(songs.Where(s => s.File is not null).ToList(), ticked), .. Artists(songs.Where(s => s.File is null), ticked)];
+
+    /// <summary>The files the song list doesn't name, under one line of their own that comes first.</summary>
+    private static IEnumerable<IpodOverviewNode> Unlisted(List<IpodOnlySong> files, Func<IpodOnlySong, bool> ticked) => files.Count == 0 ? [] :
+        [new(UnlistedId, IpodPreviewKind.Add, IpodPageText.Unlisted, TimeFormat.Count(files.Count, "file", "files"), TimeFormat.Size(files.Sum(s => (long)s.Song.Size)),
+            files.OrderBy(s => ArtistOf(s.Song), StringComparer.CurrentCultureIgnoreCase).ThenBy(s => AlbumOf(s.Song), StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(s => s.Song.DiscNumber).ThenBy(s => s.Song.TrackNumber).ThenBy(s => s.Song.Title, StringComparer.CurrentCultureIgnoreCase)
+                .Select(s => Song(s, "", ticked(s))).ToList())];
+
+    public const string UnlistedId = "unlisted";
+
+    private static IEnumerable<IpodOverviewNode> Artists(IEnumerable<IpodOnlySong> songs, Func<IpodOnlySong, bool> ticked) =>
         songs.GroupBy(s => ArtistOf(s.Song), StringComparer.CurrentCultureIgnoreCase).OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase).Select(artist =>
         {
             var id = "artist:" + artist.Key.ToLowerInvariant();
@@ -29,7 +41,7 @@ public static class IpodContentsTree
                     .OrderBy(s => s.Song.DiscNumber).ThenBy(s => s.Song.TrackNumber).ThenBy(s => s.Song.Title, StringComparer.CurrentCultureIgnoreCase)
                     .Select(s => Song(s, artist.Key, ticked(s))).ToList())).ToList();
             return Line(id, artist.Key, artist.ToList(), albums);
-        }).ToList();
+        });
 
     private static IpodOverviewNode Line(string id, string title, List<IpodOnlySong> songs, IReadOnlyList<IpodOverviewNode> children) =>
         new(id, IpodPreviewKind.Add, title, IpodPreview.Items(songs.Select(s => s.Song)), TimeFormat.Size(songs.Sum(s => (long)s.Song.Size)), children);
@@ -43,6 +55,7 @@ public static class IpodContentsTree
     }
 
     private static string? Note(IpodOnlySong s) => s.WhyNot is { } why ? "Can't be copied: " + why
+        : s.IsInLibrary ? "In your library"
         : s.LooksLike is { } like ? $"Looks like \"{like.DisplayTitle}\" in your library"
         : s.CopyOf != 0 ? "Another copy of a song on the iPod" : null;
 

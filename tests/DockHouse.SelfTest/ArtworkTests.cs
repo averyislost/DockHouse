@@ -14,6 +14,8 @@ internal static class ArtworkTests
     /// </summary>
     public static void Run(Check t)
     {
+        EncodeTests(t);
+        WriteTests(t);
         var dir = Path.Combine(AppContext.BaseDirectory, "Fixtures", "ArtworkDB");
         var bytes = File.ReadAllBytes(Path.Combine(dir, "mm-style.ArtworkDB"));
         var expected = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(dir, "mm-style.ArtworkDB.iopenpod.json")))!;

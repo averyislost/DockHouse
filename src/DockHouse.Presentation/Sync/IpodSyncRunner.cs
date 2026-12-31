@@ -3,6 +3,7 @@ using DockHouse.Core.Formats;
 using DockHouse.Core.Library;
 using DockHouse.Core.Models;
 using DockHouse.Core.Tags;
+using DockHouse.IPod.ArtworkDb;
 using DockHouse.IPod.Device;
 using DockHouse.IPod.Models;
 
@@ -20,6 +21,10 @@ public sealed record IpodSyncResult(bool Synced, string Message, int Added, int 
 {
     /// <summary>Synced, but stopped before every batch was saved (cancelled or failed part way): <see cref="Message"/> says how far it got.</summary>
     public bool Incomplete { get; init; }
+    /// <summary>Songs sent again because their file or cover was gone (not in <see cref="Updated"/>).</summary>
+    public int Repaired { get; init; }
+    /// <summary>Bytes freed by clearing out covers no song uses.</summary>
+    public long Freed { get; init; }
 }
 
 /// <summary>What the page calls to sync (the real runner, or a scripted one in tests and the debug page).</summary>
@@ -77,6 +82,9 @@ public sealed class IpodSyncRunner : IIpodSyncRunner
         _backupRoot = backupRoot;
     }
 
+    /// <summary>Tests: sets the hooks of the change that clears out unused covers.</summary>
+    public Action<IpodTransaction>? PrepareCoverCleanup { get; set; }
+
     /// <param name="startFresh">Use after the saved notes about this iPod were found damaged (the result said so): ignores them
     /// and keeps new ones, so the next sync re-matches the songs. Plan with <c>Record = null</c> in that case.</param>
     public IpodSyncResult Run(string ipodRoot, IpodSyncPlan plan, IpodSyncInput input,
@@ -86,7 +94,7 @@ public sealed class IpodSyncRunner : IIpodSyncRunner
         using var session = new IpodWriteSession(ipodRoot, _records, _resolveGuid, _identifyModel, _backupRoot, progress);
         try
         {
-            if (session.Open(startFresh) is { } refused)
+            if (session.Open(startFresh, dropPlays: input.DropPlays) is { } refused)
                 return Refused(refused.Reason) with { NeedsStartFresh = refused.NeedsStartFresh, BackupFolder = session.Backup };
             var (loaded, snapshot) = (session.Record, session.Snapshot);
             if (snapshot.Fingerprint != plan.SnapshotFingerprint)
@@ -102,6 +110,9 @@ public sealed class IpodSyncRunner : IIpodSyncRunner
             session.BackUp();
             ct.ThrowIfCancellationRequested();
 
+            // Ticked because its file was gone. It is there again, so taking the song off the list would delete it: leave it for the next preview.
+            var back = plan.Gone.Where(g => !snapshot.Check.MissingFiles.Contains(g.OnIpod.DbTrackId)).Select(g => g.Item.Key).ToList();
+            if (back.Count > 0) input = input with { Unticked = new HashSet<string>(input.Unticked.Concat(back)) };
             return RunBatches(ipodRoot, plan, input, loaded, session.Identity, session.Guid, session.Model, session.Backup, session.AfterRecovery, progress, ct);
         }
         catch (OperationCanceledException)
@@ -131,7 +142,7 @@ public sealed class IpodSyncRunner : IIpodSyncRunner
         var previewedPlaylists = plan.Playlists.Select(PlaylistKey).ToHashSet();
         var total = TickedSongs(plan, skip).Count();
         var problems = new List<string>();
-        int added = 0, updated = 0, removed = 0, done = 0, batches = 0;
+        int added = 0, updated = 0, removed = 0, repaired = 0, done = 0, batches = 0;
         var current = plan;
         var currentInput = input;
         var baseRecord = input.Record ?? loaded;
@@ -146,6 +157,22 @@ public sealed class IpodSyncRunner : IIpodSyncRunner
         {
             shown = Math.Min(total, Math.Max(shown, value));
             progress?.Report(new IpodSyncProgress(step, shown, total, song));
+        }
+
+        var leftOut = new Dictionary<string, (int Line, List<string> Titles)>();
+        void LeaveOut(IReadOnlyList<(string Key, Track Song, string Reason)> songs)
+        {
+            foreach (var (key, song, reason) in songs)
+            {
+                skip.Add(key);
+                if (!leftOut.TryGetValue(reason, out var line))
+                {
+                    leftOut[reason] = line = (problems.Count, []);
+                    problems.Add("");
+                }
+                line.Titles.Add(song.DisplayTitle);
+                problems[line.Line] = $"Not copied: {Named(line.Titles)} ({reason}).";
+            }
         }
 
         // The next batch's plan: the iPod and record as they are now, limited to the previewed work.
@@ -204,28 +231,56 @@ public sealed class IpodSyncRunner : IIpodSyncRunner
                 }
                 ct.ThrowIfCancellationRequested();
 
-                var (changes, _) = IpodChangeSetBuilder.Build(current, skip, DateTimeOffset.UtcNow, converted: converted, batchKeys: batch);
-                var names = changes.Add.GroupBy(a => a.SourceFile, StringComparer.OrdinalIgnoreCase)
-                    .ToDictionary(g => g.Key, g => g.First().Track.Title, StringComparer.OrdinalIgnoreCase);
                 var before = done;
                 var last = Math.Max(0, keys.Count - 1);   // "done" moves past this batch only once it is saved
                 Report("Copying to your iPod", before, null);
-                var copyProgress = new Inline<IpodCopyProgress>(c => Report("Copying to your iPod", before + Math.Min(c.FilesDone, last),
-                    c.CurrentSource is null ? null : names.GetValueOrDefault(c.CurrentSource) ?? Path.GetFileName(c.CurrentSource)));
-                // A failed save rolls this batch back; earlier batches stay (the catch at the end).
-                var saved = IpodLibrarySave.Open(ipodRoot).Save(changes, guid.Bytes, currentInput.DeviceZone, progress: copyProgress, ct: ct,
-                    capabilities: model.Capabilities);
+                IpodChangeSet changes;
+                IpodSaveResult saved;
+                while (true)
+                {
+                    // A song whose file went away or changed is left out and named; everything else still goes.
+                    LeaveOut(UnusableFiles(current, skip, batch, converted));
+                    try
+                    {
+                        (changes, _) = IpodChangeSetBuilder.Build(current, skip, DateTimeOffset.UtcNow, converted: converted, batchKeys: batch);
+                        var names = changes.Add.GroupBy(a => a.SourceFile, StringComparer.OrdinalIgnoreCase)
+                            .ToDictionary(g => g.Key, g => g.First().Track.Title, StringComparer.OrdinalIgnoreCase);
+                        var copyProgress = new Inline<IpodCopyProgress>(c => Report("Copying to your iPod", before + Math.Min(c.FilesDone, last),
+                            c.CurrentSource is null ? null : names.GetValueOrDefault(c.CurrentSource) ?? Path.GetFileName(c.CurrentSource)));
+                        // A failed save rolls this batch back; earlier batches stay (the catch at the end).
+                        saved = IpodLibrarySave.Open(ipodRoot, dropPlays: currentInput.Ipod.PlaysProblem is not null && input.DropPlays).Save(changes, guid.Bytes, currentInput.DeviceZone, progress: copyProgress, ct: ct,
+                            capabilities: model.Capabilities);
+                        break;
+                    }
+                    catch (Exception e) when (e is not OperationCanceledException)
+                    {
+                        // Only a song's file is a reason to go on without that song. Each round leaves out at least one, so this ends.
+                        var gone = UnusableFiles(current, skip, batch, converted);
+                        if (gone.Count == 0 && e is IpodSourceException source)
+                            gone = TickedSongs(current, skip).Where(s => batch.Contains(s.Key) && string.Equals(FileOf(s.Song, converted), source.SourceFile, StringComparison.OrdinalIgnoreCase))
+                                .Select(s => (s.Key, s.Song, source.Reason)).ToList();
+                        if (gone.Count == 0) throw;
+                        LeaveOut(gone);
+                    }
+                }
 
                 // From here on the iPod HAS changed: nothing below may report "nothing was changed".
                 batches++;
                 added += changes.Add.Count;
-                updated += changes.Update.Count + changes.Replace.Count;
+                var again = current.Repair.Select(r => r.OnIpod.TrackId).ToHashSet();
+                var mended = changes.Replace.Count(r => again.Contains(r.Update.TrackId));
+                var recovered = current.RepairCovers.Where(c => changes.Covers.Any(x => x.TrackId == c.OnIpod.TrackId)).Select(c => c.OnIpod.TrackId).ToHashSet();
+                recovered.ExceptWith(saved.CoversLeftOut.Select(c => c.TrackId ?? 0));
+                repaired += mended + recovered.Count;     // as the preview counts them; tidied playlists have a line of their own there
+                updated += changes.Update.Count(u => !recovered.Contains(u.TrackId)) + changes.Replace.Count - mended;
                 removed += changes.Remove.Count;
                 done += keys.Count;
                 try
                 {
                     after = IpodSnapshot.Read(ipodRoot);
                     record = BuildRecord(current, currentInput, baseRecord, changes, saved, after);
+                    NoteCoversLeftOut(saved, current, record, problems);
+                    if (saved.SetAside.Count > 0) problems.Add(IpodPageText.PlaylistsSetAside(saved.SetAside.Count));
                     record.ModelNumber = model.Model?.ModelNumber ?? baseRecord?.ModelNumber;
                     if (batches == 1 && loaded?.LoadedFromBackup == true)
                         problems.Add("DockHouse's saved notes about this iPod came from an older backup copy, so play counts were worked out cautiously.");
@@ -289,10 +344,13 @@ public sealed class IpodSyncRunner : IIpodSyncRunner
                 current = Replan();
             }
 
-            var message = SuccessMessage(added, updated, removed) + extra;
+            long freed = 0;
+            if (plan.CleanUpCovers is { Item.Unticked: false } && !input.Unticked.Contains(IpodSyncPlanner.UnusedCoversKey) && !stoppedEarly)
+                (freed, after) = CleanUpCovers(ipodRoot, model, after, problems, progress, ct);
+            var message = SuccessMessage(added, updated, removed, repaired) + extra;
             return new IpodSyncResult(true, message, added, updated, removed, problems, backup,
                 FreshPlan(input, ipodRoot, after, recordSaved ? record : null, problems))
-            { Incomplete = stoppedEarly };
+            { Incomplete = stoppedEarly, Repaired = repaired, Freed = freed };
         }
         catch (OperationCanceledException)
         {
@@ -300,7 +358,7 @@ public sealed class IpodSyncRunner : IIpodSyncRunner
                 return new IpodSyncResult(false, afterRecovery("The sync was cancelled. " + NothingChanged), 0, 0, 0, [], backup, null);
             return new IpodSyncResult(true, $"Stopped: {Count(added)} of {Count(total)} songs added. Sync again to add the rest.",
                 added, updated, removed, problems, backup, FreshPlan(input, ipodRoot, null, recordSaved ? record : null, problems))
-            { Incomplete = true };
+            { Incomplete = true, Repaired = repaired };
         }
         catch (Exception e) when (batches > 0)
         {
@@ -309,11 +367,85 @@ public sealed class IpodSyncRunner : IIpodSyncRunner
             return new IpodSyncResult(true,
                 $"{Count(added)} of {Count(total)} songs were added before the sync stopped ({StopReason(e)}). Sync again to add the rest.",
                 added, updated, removed, problems, backup, FreshPlan(input, ipodRoot, null, recordSaved ? record : null, problems))
-            { Incomplete = true };
+            { Incomplete = true, Repaired = repaired };
         }
         finally
         {
             queue?.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// The sync's last step, in a change of its own: everything else is saved by now, so whatever goes wrong here (or a Stop) is only a line in
+    /// the result, and the covers are as they were.
+    /// </summary>
+    private (long Freed, IpodSnapshot? After) CleanUpCovers(string ipodRoot, IpodModelResult model, IpodSnapshot? after, List<string> problems,
+        IProgress<IpodSyncProgress>? progress, CancellationToken ct)
+    {
+        long freed;
+        try
+        {
+            progress?.Report(new IpodSyncProgress("Freeing the space of unused covers", 0, 0, null));
+            freed = ArtworkCleanup.Run(ipodRoot, model.Capabilities?.CoverFormats ?? [], _tempRoot ?? Path.GetTempPath(), ct, PrepareCoverCleanup);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            problems.Add(IpodPageText.CoversNotFreed(e is OperationCanceledException ? "the sync was stopped first" : e.Message.Split(" Nothing was changed")[0].Trim().TrimEnd('.')));
+            return (0, after);
+        }
+        try { return (freed, IpodSnapshot.Read(ipodRoot)); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return (freed, after); }
+    }
+
+    /// <summary>"A", "B", "C" and 4 more.</summary>
+    private static string Named(IReadOnlyList<string> titles) =>
+        string.Join(", ", titles.Take(3).Select(x => $"\"{x}\"")) + (titles.Count > 3 ? $" and {Count(titles.Count - 3)} more" : "");
+
+    private static string FileOf(Track song, IReadOnlyDictionary<long, ConvertedAudio> converted) => converted.TryGetValue(song.Id, out var c) ? c.Path : song.Path;
+
+    /// <summary>The batch's songs whose file can't be copied as things are now, and why.</summary>
+    private static List<(string Key, Track Song, string Reason)> UnusableFiles(IpodSyncPlan plan, IReadOnlySet<string> skip, IReadOnlySet<string> batch,
+        IReadOnlyDictionary<long, ConvertedAudio> converted)
+    {
+        var adds = plan.Add.Select(a => a.Item.Key).ToHashSet();
+        var result = new List<(string, Track, string)>();
+        foreach (var (key, song) in TickedSongs(plan, skip).Where(s => batch.Contains(s.Key)))
+        {
+            string? reason = null;
+            try
+            {
+                using var file = new FileStream(FileOf(song, converted), FileMode.Open, FileAccess.Read, FileShare.Read);
+                if (file.Length == 0) reason = "its file is empty";
+                // The iPod is told the size the library knows.
+                else if (adds.Contains(key) && !converted.ContainsKey(song.Id) && file.Length != song.FileSize) reason = "its file changed since the preview";
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { reason = IpodSourceException.ReasonOf(e); }
+            if (reason is not null) result.Add((key, song, reason));
+        }
+        return result;
+    }
+
+    /// <summary>Says which covers couldn't be sent, and remembers them so that they aren't tried again until they change.</summary>
+    private static void NoteCoversLeftOut(IpodSaveResult saved, IpodSyncPlan plan, IpodDeviceRecord record, List<string> problems)
+    {
+        if (saved.CoversLeftOut.Count == 0) return;
+        var byTrack = plan.OnIpod.GroupBy(o => o.Value.TrackId).ToDictionary(g => g.Key, g => g.First().Key);
+        var byKey = plan.Add.ToDictionary(a => IpodChangeSetBuilder.AddKey(a.Song.Id), a => a.Song.Id);
+        var names = plan.Add.Select(a => a.Song).Concat(plan.Update.Concat(plan.RepairCovers).Concat(plan.Replacements).Select(u => u.Song))
+            .GroupBy(t => t.Id).ToDictionary(g => g.Key, g => g.First().DisplayTitle);
+        var links = record.Songs.GroupBy(l => l.LibraryTrackId).ToDictionary(g => g.Key, g => g.First());
+        foreach (var reason in saved.CoversLeftOut.GroupBy(c => c.Reason))
+        {
+            var titles = new List<string>();
+            foreach (var cover in reason)
+            {
+                var id = cover.Key is { } key ? byKey.GetValueOrDefault(key) : byTrack.GetValueOrDefault(cover.TrackId ?? 0);
+                titles.Add(names.GetValueOrDefault(id) ?? "a song");
+                if (links.TryGetValue(id, out var link))
+                    link.CoverHash = (cover.Lasting ? IpodSongLink.BadCover : IpodSongLink.LaterCover)
+                        + (cover.Image.Length > 0 ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(cover.Image)) : "");
+            }
+            problems.Add($"The cover wasn't sent for {Named(titles)}: {reason.Key}. The {(titles.Count == 1 ? "song itself is" : "songs themselves are")} fine.");
         }
     }
 
@@ -363,7 +495,7 @@ public sealed class IpodSyncRunner : IIpodSyncRunner
 
     /// <summary>Every ticked item's key (removals, updates, replacements, adds).</summary>
     private static IEnumerable<string> TickedItemKeys(IpodSyncPlan plan, IReadOnlySet<string> unticked) =>
-        plan.Remove.Select(r => r.Item).Concat(plan.Update.Select(u => u.Item)).Concat(plan.Replacements.Select(r => r.Item))
+        plan.Removals.Select(r => r.Item).Concat(plan.Update.Concat(plan.RepairCovers).Select(u => u.Item)).Concat(plan.Replacements.Select(r => r.Item))
             .Concat(plan.Add.Select(a => a.Item)).Where(i => !i.Unticked && !unticked.Contains(i.Key)).Select(i => i.Key);
 
     /// <summary>Which playlist a playlist change is about: the library playlist, or (deletions) the iPod one.</summary>
@@ -407,8 +539,8 @@ public sealed class IpodSyncRunner : IIpodSyncRunner
             ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)) : null;
 
     /// <summary>The message of a sync that went entirely to plan. Anything else after <c>Synced = true</c> needs showing.</summary>
-    public static string SuccessMessage(int added, int updated, int removed) =>
-        $"Synced: {added} added, {updated} updated, {removed} removed.";
+    public static string SuccessMessage(int added, int updated, int removed, int repaired = 0) =>
+        $"Synced: {added} added, {updated} updated, {removed} removed{(repaired > 0 ? $", {repaired} repaired" : "")}.";
 
     private static IpodSyncResult Refused(string message) => new(false, message, 0, 0, 0, [], null, null);
 
@@ -423,7 +555,9 @@ public sealed class IpodSyncRunner : IIpodSyncRunner
             EjectWhenDone = input.EjectWhenDone ?? baseRecord?.EjectWhenDone ?? false,
             // A song kept earlier that was removed or paired this time is no longer "kept".
             KeptUnmatched = [.. (baseRecord?.KeptUnmatched ?? []).Where(id => input.ReviewChoices.GetValueOrDefault(id, ReviewChoice.Keep) == ReviewChoice.Keep),
-                .. input.ReviewChoices.Where(c => c.Value == ReviewChoice.Keep).Select(c => c.Key)],
+                .. input.ReviewChoices.Where(c => c.Value == ReviewChoice.Keep).Select(c => c.Key),
+                // Not ticked: it stays in the iPod's list, and isn't asked about again.
+                .. plan.Gone.Select(g => g.OnIpod).Where(p => !changes.Remove.Contains(p.TrackId)).Select(p => p.DbTrackId)],
             KeptOffPlaylists = [.. baseRecord?.KeptOffPlaylists ?? []],
             Fingerprint = after.Fingerprint,
             LastSyncedUtc = DateTime.UtcNow,
@@ -444,7 +578,8 @@ public sealed class IpodSyncRunner : IIpodSyncRunner
         // A ticked replacement that wasn't in this save (a later batch, or its conversion failed): the iPod still has the
         // old audio and tags, so the link keeps the old file facts and the replacement is offered again.
         var sentAudio = changes.Replace.Select(r => r.Update.TrackId).ToHashSet();
-        var notSent = plan.Replacements.Where(r => !sentAudio.Contains(r.OnIpod.TrackId)).Select(r => r.OnIpod.DbTrackId).ToHashSet();
+        // (An unticked one isn't: the plan's link already says what it stays as, with the song's other changes.)
+        var notSent = plan.Replacements.Where(r => !r.Item.Unticked && !sentAudio.Contains(r.OnIpod.TrackId)).Select(r => r.OnIpod.DbTrackId).ToHashSet();
         var oldLinks = (baseRecord?.Songs ?? []).GroupBy(l => l.IpodPersistentId).ToDictionary(g => g.Key, g => g.First());
         foreach (var link in plan.LinksAfter)
         {

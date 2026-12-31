@@ -409,11 +409,11 @@ public static class IpodPageLoadTests
         }
         using (var r = IpodSyncRunnerTests.MakeRig(dir, [1, 2], 0))
         {
-            File.WriteAllText(Path.Combine(r.Root, "iPod_Control", "iTunes", "OTGPlaylistInfo"), "x");
+            File.WriteAllText(Path.Combine(r.Root, "iPod_Control", "iTunes", "iTunesStats"), "x");
             var blocker = IpodSnapshot.Read(r.Root).Blocker;
             using var page = TestPage.For(r, TestAccess.For(r, r.Runner, []), new PlanSpy());
             await TestPage.LoadAsync(page);
-            t.True("page: a file DockHouse can't merge is explained", blocker is not null && page.Notices.Contains(blocker), string.Join(" | ", page.Notices));
+            t.True("page: a file DockHouse can't merge is explained", blocker is not null && page.PlaysNotice is { } plays && blocker.StartsWith(plays, StringComparison.Ordinal) && page.HasNotices, string.Join(" | ", page.Notices));
         }
     }
 

@@ -12,6 +12,11 @@ namespace DockHouse.Presentation.Sync;
 public sealed record IpodOnlySong(IpodTrack Song, string? WhyNot, Track? LooksLike, ulong CopyOf)
 {
     public ulong Id => Song.DbTrackId;
+    /// <summary>A music file the iPod's song list doesn't name (<see cref="IpodUnlisted"/>): its full path. <see cref="Song"/> is then made from its tags, and
+    /// <see cref="LooksLike"/> is the library song it is. Null = a song of the list.</summary>
+    public string? File { get; init; }
+    /// <summary>Taking it off the iPod loses nothing.</summary>
+    public bool IsInLibrary => File is not null && LooksLike is not null;
     public bool CanCopy => WhyNot is null;
     /// <summary>
     /// The library song to use for this one in an imported playlist. Alike isn't enough: two songs of an album can be equally
@@ -63,6 +68,11 @@ public sealed class IpodContents
     public IReadOnlyList<IpodListedPlaylist> Playlists { get; private init; } = [];
     /// <summary>The iPod's order.</summary>
     public IReadOnlyList<IpodOnlySong> OnlyOnIpod { get; private init; } = [];
+    /// <summary>Music files that the iPod's song list doesn't name; read after the rest (<see cref="With"/>).</summary>
+    public IReadOnlyList<IpodOnlySong> Unlisted { get; private init; } = [];
+    /// <summary>Everything that can be copied or taken off.</summary>
+    public IEnumerable<IpodOnlySong> Songs => Unlisted.Concat(OnlyOnIpod);
+    public IpodContents With(IReadOnlyList<IpodOnlySong> unlisted) => new() { Playlists = Playlists, OnlyOnIpod = OnlyOnIpod, KeptOff = KeptOff, InLibrary = InLibrary, Unlisted = unlisted };
     /// <summary>Library playlists that are kept off this iPod and still exist.</summary>
     public IReadOnlyList<Playlist> KeptOff { get; private init; } = [];
     /// <summary>iPod song → its library song.</summary>
@@ -107,6 +117,7 @@ public sealed class IpodContents
         var listById = playlists.GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
         var listByName = playlists.GroupBy(p => p.Name.Trim(), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         var elsewhere = linkedLists.Values.ToHashSet();
+        var ipodName = IpodPlaylistNames.IpodName(db);
         var ids = songs.GroupBy(s => s.TrackId).ToDictionary(g => g.Key, g => g.First().DbTrackId);
         var dataset = db.Playlists.Any(p => p.Dataset == 3) ? 3 : 2;   // 3 is the one that says what is what (see ITunesDbDocument)
         var listed = new List<IpodListedPlaylist>();
@@ -116,9 +127,18 @@ public sealed class IpodContents
             if (p.Kind == IpodPlaylistKind.Podcasts && members.All(inLibrary.ContainsKey)) continue;   // the podcasts DockHouse put there
             var linked = linkedLists.TryGetValue(p.PlaylistId, out var id) ? listById.GetValueOrDefault(id) : null;
             // A playlist of the same name that belongs to another list on this iPod isn't this one's.
-            var sameName = listByName.GetValueOrDefault((p.Name ?? "").Trim()) is { } n && !elsewhere.Contains(n.Id) ? n : null;
+            var sameName = new[] { (p.Name ?? "").Trim(), IpodPlaylistNames.With(p.Name ?? "", ipodName) }.Select(name => listByName.GetValueOrDefault(name))
+                .FirstOrDefault(n => n is not null && !elsewhere.Contains(n.Id) && !IsAnotherList(n));
             listed.Add(new IpodListedPlaylist(p.PlaylistId, p.Name ?? "", p.Kind, members, linked ?? sameName, linked is not null,
                 members.Count(m => !inLibrary.ContainsKey(m)), p.ParentFolderId != 0));
+
+            // Two iPods can each have a "Road Trip" of their own: with most of its songs not in the library's, it isn't that one.
+            bool IsAnotherList(Playlist n)
+            {
+                if (n.IsSmart || n.TrackIds.Count == 0 || members.Count == 0) return false;
+                var its = n.TrackIds.ToHashSet();
+                return members.Count(m => inLibrary.TryGetValue(m, out var here) && its.Contains(here)) * 2 < members.Count;
+            }
         }
 
         return new IpodContents
@@ -131,7 +151,7 @@ public sealed class IpodContents
     /// <summary>Songs, not podcasts, audiobooks or films (mhit 0xD0: bit 0 = music; 0 = any kind, as old programs wrote it).</summary>
     private static bool IsMusic(IpodTrack s) => s.MediaType == 0 || (s.MediaType & 1) != 0;
 
-    private static string? WhyNotCopy(IpodTrack s)
+    internal static string? WhyNotCopy(IpodTrack s)
     {
         if (string.IsNullOrWhiteSpace(s.Location)) return "has no file on the iPod";
         var name = s.Location[(s.Location.LastIndexOf(':') + 1)..];

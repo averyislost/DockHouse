@@ -206,6 +206,26 @@ public sealed partial class ArtworkDbDocument
         return row;
     }
 
+    /// <summary>Why no cover at all can be added on this iPod, or null. For <see cref="Device.IpodChangeSet.SkipBadCovers"/>.</summary>
+    internal string? WhyNoCovers(IReadOnlyList<IthmbFormat> formats)
+    {
+        if (Dataset(1) is null || Dataset(3) is null) return "the iPod's list of covers is incomplete";
+        if (Formats.Any(f => formats.All(known => known.FormatId != f.FormatId))) return "this iPod stores covers in a format DockHouse doesn't know";
+        // The first of a repeated format counts nowhere else, so a list like that isn't added to either.
+        if (Formats.Any(f => f.ImageSize != formats.First(known => known.FormatId == f.FormatId).Size)
+            || Formats.Select(f => f.FormatId).Distinct().Count() != Formats.Count) return "this iPod stores covers in another size than DockHouse knows";
+        return Images.Select(i => i.ImageId).Distinct().Count() != Images.Count ? "the iPod's list of covers is damaged" : null;
+    }
+
+    /// <summary>Whether a new cover can be built on this entry, as iOpenPod does.</summary>
+    internal bool CanBuildOn(uint imageId, IReadOnlyList<IthmbFormat> formats)
+    {
+        var row = Dataset(1)?.Children.FirstOrDefault(c => c.Marker == "mhii" && c.U32(0x10) == imageId);
+        if (row is null) return true;
+        try { CheckReplaceable(row.Children.Where(IsThumbnail).ToList(), formats); return true; }
+        catch (Exception e) when (e is NotSupportedException or ArtworkDbFormatException) { return false; }
+    }
+
     private static void SetPicture(Chunk mhni, IthmbFormat format, uint offset, int size)
     {
         mhni.SetU32(0x10, format.FormatId);

@@ -18,7 +18,11 @@ public sealed record IpodPlaylistToRemove(ulong IpodPlaylistId, string Name, lon
 
 /// <summary>A song to take off the iPod (one that isn't in the library), with its file.</summary>
 /// <param name="PersistentId">Its persistent id: track ids change with every save.</param>
-public sealed record IpodSongToRemove(ulong PersistentId, string Title);
+public sealed record IpodSongToRemove(ulong PersistentId, string Title)
+{
+    /// <summary>A file the song list doesn't name (its full path): only the file goes.</summary>
+    public string? File { get; init; }
+}
 
 /// <summary>
 /// Takes playlists and songs off the iPod right away, without a sync: checks, a backup of the song list, one save that only
@@ -49,11 +53,13 @@ public sealed class IpodPlaylistRemover(IpodDeviceRecordStore records, Func<stri
                 return IpodWorkResult.Refused(session.AfterRecovery($"The playlists on your iPod changed since they were listed (\"{gone[0].Name}\" isn't there any more). "
                     + "The list has been refreshed. " + NothingChanged), session.Backup);
             var tracks = session.Snapshot.Database.Tracks.GroupBy(t => t.DbTrackId).ToDictionary(g => g.Key, g => g.First());
-            var missing = songs.Where(s => !tracks.ContainsKey(s.PersistentId)).ToList();
+            var unlisted = session.Snapshot.Check.Unlisted.Select(f => f.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var missing = songs.Where(s => s.File is { } f ? !unlisted.Contains(f) : !tracks.ContainsKey(s.PersistentId)).ToList();
             if (missing.Count > 0)
                 return IpodWorkResult.Refused(session.AfterRecovery($"The songs on your iPod changed since they were listed (\"{missing[0].Title}\" isn't there any more). "
                     + "The list has been refreshed. " + NothingChanged), session.Backup);
-            var removing = songs.Select(s => tracks[s.PersistentId]).DistinctBy(t => t.DbTrackId).ToList();
+            var files = songs.Select(s => s.File).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var removing = songs.Where(s => s.File is null).Select(s => tracks[s.PersistentId]).DistinctBy(t => t.DbTrackId).ToList();
 
             session.BackUp();
             ct.ThrowIfCancellationRequested();
@@ -61,6 +67,7 @@ public sealed class IpodPlaylistRemover(IpodDeviceRecordStore records, Func<stri
             IpodLibrarySave.Open(root).Save(new IpodChangeSet
                 {
                     Remove = removing.Select(t => t.TrackId).ToList(),
+                    DeleteFiles = files.Select(f => Path.GetRelativePath(root, f).Replace(Path.DirectorySeparatorChar, '/')).ToList(),
                     Playlists = playlists.Select(p => (IpodPlaylistChange)new DeleteIpodPlaylist(p.IpodPlaylistId)).ToList(),
                 },
                 session.Guid.Bytes, TimeZoneInfo.Local, capabilities: session.Model.Capabilities);
@@ -75,11 +82,11 @@ public sealed class IpodPlaylistRemover(IpodDeviceRecordStore records, Func<stri
                 problems.Add("The iPod still lists a song that should be gone. A copy of its song list from before is in " + session.Backup + ".");
             if (after.Database.Tracks.Count != session.Snapshot.Database.Tracks.Count - removing.Count)
                 problems.Add("The iPod's song count isn't what it should be. A copy of its song list from before is in " + session.Backup + ".");
-            var leftFiles = removing.Count(t => !string.IsNullOrWhiteSpace(t.Location) && File.Exists(IpodDevice.LocationToPath(root, t.Location!)));
+            var leftFiles = removing.Count(t => !string.IsNullOrWhiteSpace(t.Location) && File.Exists(IpodDevice.LocationToPath(root, t.Location!))) + files.Count(File.Exists);
             if (leftFiles > 0)
                 problems.Add($"{(leftFiles == 1 ? "1 song file" : $"{leftFiles:N0} song files")} couldn't be deleted from the iPod, so {(leftFiles == 1 ? "it still takes" : "they still take")} up space.");
             if (Remember(session, playlists, removing, after) is { } notSaved) problems.Add(notSaved);
-            return new IpodWorkResult(true, Done(playlists, removing.Count), problems, session.Backup);
+            return new IpodWorkResult(true, Done(playlists, removing.Count + files.Count), problems, session.Backup);
         }
         catch (OperationCanceledException)
         {

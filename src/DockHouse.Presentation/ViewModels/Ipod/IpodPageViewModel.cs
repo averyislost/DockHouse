@@ -19,6 +19,8 @@ public sealed record IpodPageOptions
     public Func<DateTime> Now { get; init; } = () => DateTime.Now;
     /// <summary>False when ffmpeg is missing: the preview skips songs that need converting (<see cref="Sync.IpodSyncInput.CanConvert"/>).</summary>
     public bool CanConvert { get; init; } = true;
+    /// <summary>Unused covers are offered from this many bytes (<see cref="Sync.IpodSyncInput.CleanUpCoversFrom"/>). Lower only in practice.</summary>
+    public long CleanUpCoversFrom { get; init; } = DockHouse.IPod.ArtworkDb.ArtworkCleanup.Worthwhile;
     /// <summary>Debug timing: told how long reading, planning, sizing and each UI step took (no song names, no IDs).</summary>
     public Action<string>? Trace { get; init; }
     /// <summary>Tests only: called in the background with the search text before a picker filter runs (lets a test hold one).</summary>
@@ -77,6 +79,7 @@ public sealed partial class IpodPageViewModel : ObservableObject, IDisposable
     private IReadOnlyList<string> _loadNotices = [];
     private string? _damagedNotice;
     private string? _planWarning;
+    private string? _missingWarning;
     private string? _planError;
     private string? _saveError;
 
@@ -96,6 +99,7 @@ public sealed partial class IpodPageViewModel : ObservableObject, IDisposable
         _ui = ui;
         Options = options ?? new IpodPageOptions();
         StartFreshCommand = new RelayCommand(StartFresh, () => CanStartFresh);
+        SyncWithoutPlaysCommand = new RelayCommand(SyncWithoutPlays, () => PlaysNotice is not null && !IsSyncing);
         SyncCommand = new RelayCommand(() => _ = SyncAsync(), () => CanOpenOverview);
         StopCommand = new RelayCommand(Stop, () => IsSyncing && !IsStopping);
         EjectCommand = new RelayCommand(() => _ = EjectAsync(), () => CanEject);
@@ -106,6 +110,7 @@ public sealed partial class IpodPageViewModel : ObservableObject, IDisposable
         RenameCommand = new RelayCommand(() => _ = RenameAsync(), () => WhyNotChange() is null && _identity is not null);
         EraseCommand = new RelayCommand(() => _ = EraseAsync(), () => WhyNotErase() is null);
         Contents = new IpodContentsViewModel(this);
+        ShowUnlistedCommand = new RelayCommand(ShowUnlisted);
         Backups = new IpodBackupsViewModel(this);
         PropertyChanged += OnOwnPropertyChanged;
         _library.Changed += OnLibraryChanged;
@@ -321,7 +326,9 @@ public sealed partial class IpodPageViewModel : ObservableObject, IDisposable
         var notices = new List<string>();
         if (_record?.LoadedFromBackup == true) notices.Add(IpodPageText.LoadedFromBackup);
         if (look.Snapshot.NeedsRecovery) notices.Add(IpodPageText.NeedsRecovery);
-        if (look.Snapshot.Blocker is { } blocker) notices.Add(blocker);
+        _dropPlays = false;      // asked again for whatever was read now
+        if (look.Snapshot is { Blocker: { } blocker, PlaysProblem: null }) notices.Add(blocker);
+        if (look.Snapshot.OnTheGo.Count > 0) notices.Add(IpodPageText.OnTheGoWaiting(look.Snapshot.OnTheGo.Count));
         if (look.IdentityProblem is { } identityProblem) notices.Add(identityProblem);
         if (IpodSyncEligibility.WhyNot(look.Model) is { } notAllowed) notices.Add(notAllowed);
         if (IpodSyncEligibility.UntriedNote(look.Model) is { } untried) notices.Add(untried);
@@ -479,11 +486,34 @@ public sealed partial class IpodPageViewModel : ObservableObject, IDisposable
         else if (_first is { } first && _look is not null && !RecordDamaged && !RecordBusy && _record?.LastSyncedUtc is null)
             all.Add(IpodPageText.FirstTime(first, _mode == IpodSyncMode.Selected, _startFresh));
         if (KeptOffNotice() is { } keptOff) all.Add(keptOff);
+        if (_missingWarning is not null) all.Add(_missingWarning);
         if (_planWarning is not null) all.Add(_planWarning);
         if (_damagedNotice is not null) all.Add(_damagedNotice);
         if (_planError is not null) all.Add(_planError);
         if (_saveError is not null) all.Add(_saveError);
+        if (_dropPlays) all.Add(IpodPageText.PlaysLeftOut);
         Notices = all;
+        OnPropertyChanged(nameof(PlaysNotice));
+        SyncWithoutPlaysCommand.RaiseCanExecuteChanged();
+        OnPropertyChanged(nameof(UnlistedNotice));
+        OnPropertyChanged(nameof(HasNotices));
+    }
+
+    /// <summary>The person chose to sync although the plays made on the iPod can't be read.</summary>
+    private bool _dropPlays;
+
+    /// <summary>The plays made on the iPod can't be read, which stops a sync until <see cref="SyncWithoutPlaysCommand"/>; null otherwise.</summary>
+    public string? PlaysNotice => _dropPlays ? null : _look?.Snapshot.PlaysProblem;
+
+    public RelayCommand SyncWithoutPlaysCommand { get; }
+
+    private void SyncWithoutPlays()
+    {
+        if (!_ui.Confirm(IpodPageText.SyncWithoutPlaysTitle, IpodPageText.SyncWithoutPlaysQuestion) || PlaysNotice is null) return;
+        _dropPlays = true;
+        RebuildNotices();
+        OnPropertyChanged(nameof(CanSync));
+        ScheduleReplan();
     }
 
     private bool _canStartFresh;

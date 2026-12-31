@@ -38,7 +38,7 @@ public static class IpodKeptSongs
             .Concat(plan.Reconvert.Select(r => r.Song.Id))
             .Concat(plan.Add.Where(a => a.Item.Unticked).Select(a => a.Song.Id))
             .ToHashSet();
-        var replaced = plan.ReplaceAudio.Select(r => r.Song.Id).ToHashSet();
+        var replaced = plan.Repair.Concat(plan.ReplaceAudio).Select(r => r.Song.Id).ToHashSet();
         // Links without SentAs: songs that were on the iPod already, or were sent before DockHouse recorded formats.
         var unknown = plan.LinksAfter.Where(l => l.SentAs is null).Select(l => l.LibraryTrackId).ToHashSet();
         var kept = new List<(Track, string)>();

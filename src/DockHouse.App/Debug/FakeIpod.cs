@@ -31,6 +31,7 @@ public static class FakeIpod
     /// "ipod-contents" opens the On This iPod tab; removing and importing there really happen, on the temp iPod and into the temp folder.
     /// "ipod-backups" opens the Backups tab with made-up backups (deleting and restoring really happen, in the temp folder), "ipod-restore" also its Restore window.
     /// "ipod-setup" is the practice iPod just restored (no song list), "ipod-erase" opens the Erase window; both really happen, in the temp folder.
+    /// "ipod-repair" is a practice iPod with something of everything a sync repairs, and made-up songs (<see cref="BrokenIpod"/>); "ipod-repair-overview" opens its overview too. Syncing really happens there.
     /// "cd" adds a practice CD (<c>PracticeCd</c> in Presentation) and shows the page that plays it; "cd-play" also plays
     /// it, muted; "cd-import" imports it, into the temp folder; "cd-cover" opens its Look Up Cover window (made-up covers).
     /// "about" is "music" with About DockHouse open; "get-info" is "music" with Get Info open on the first three songs of
@@ -43,7 +44,7 @@ public static class FakeIpod
     /// "update" is "music" with the message that a (made-up) newer version is out.
     /// "smart-words" opens New Smart Playlist on the library copy, with the words in DOCKHOUSE_DEBUG_WORDS typed in.
     /// Every practice mode starts in the full window, whatever the real settings say (the switch is saved to the temp ones only).</summary>
-    public static readonly string[] Modes = ["ipod", "ipod-review", "ipod-sync", "ipod-selected", "ipod-overview", "ipod-overview-open", "ipod-unsupported", "ipod-contents", "ipod-backups", "ipod-restore", "ipod-setup", "ipod-erase", "music", "update", "recent", "artists", "albums", "genres", "audiobooks", "podcasts", "cd", "cd-play", "cd-import", "cd-cover", "about", "shortcuts", "get-info", "equalizer", "mini", "checkup", "checkup-made-up", "porthole", "porthole-full", "smart-words"];
+    public static readonly string[] Modes = ["ipod", "ipod-review", "ipod-sync", "ipod-selected", "ipod-overview", "ipod-overview-open", "ipod-unsupported", "ipod-contents", "ipod-backups", "ipod-restore", "ipod-setup", "ipod-erase", "ipod-repair", "ipod-repair-overview", "music", "update", "recent", "artists", "albums", "genres", "audiobooks", "podcasts", "cd", "cd-play", "cd-import", "cd-cover", "about", "shortcuts", "get-info", "equalizer", "mini", "checkup", "checkup-made-up", "porthole", "porthole-full", "smart-words"];
 
     /// <summary>The practice CD's converter: the usual one, else the copy in the project's tools\ffmpeg (build.cmd puts
     /// it beside the app, a Debug build doesn't). Null when neither is there: Import is then off with its reason.</summary>
@@ -136,7 +137,7 @@ public static class FakeIpod
         }
     }
 
-    private static void WriteSilence(string path)
+    internal static void WriteSilence(string path)
     {
         var frame = new byte[417];   // MPEG-1 Layer III, 128 kbps, 44.1 kHz
         (frame[0], frame[1], frame[2], frame[3]) = (0xFF, 0xFB, 0x90, 0xC4);
@@ -214,6 +215,7 @@ public sealed class PracticeIpodAccess : IIpodAccess
     private const long OtherBytes = 1_500_000_000;
 
     private readonly IpodAccess _inner;
+    private readonly bool _syncs = App.PracticeOpen is "ipod-repair" or "ipod-repair-overview";
 
     /// <param name="model">The model the page is told this is (<see cref="FakeIpod.ModelFor"/>).</param>
     public PracticeIpodAccess(DockHouse.Core.Library.MusicLibrary library, string devicesFolder, IpodModelResult model)
@@ -224,7 +226,14 @@ public sealed class PracticeIpodAccess : IIpodAccess
         if (App.PracticeOpen is "ipod-backups" or "ipod-restore") FakeIpod.MakeBackups(backups, model);
         IpodGuid Guid(string _) => new(FakeIpod.Guid, "practice", GuidCheck.Unchecked);
         var records = new IpodDeviceRecordStore(devicesFolder);
-        _inner = new IpodAccess(records, new NoRunner(),
+        IIpodSyncRunner runner = new NoRunner();
+        if (_syncs)
+        {
+            var real = new IpodSyncRunner(library, records, DockHouse.Core.Tags.TagEditor.LibraryOnly(library), Guid, _ => model, backups);
+            BrokenIpod.Break(library, real, model);
+            runner = real;
+        }
+        _inner = new IpodAccess(records, runner,
             Guid,
             _ => model,
             _ => Ejected,
@@ -248,7 +257,8 @@ public sealed class PracticeIpodAccess : IIpodAccess
             {
                 Root = s.Root, Database = s.Database, Fingerprint = s.Fingerprint, NeedsRecovery = s.NeedsRecovery,
                 HasPendingPlayCounts = s.HasPendingPlayCounts, HeaderTimeZoneOffset = s.HeaderTimeZoneOffset,
-                CapacityBytes = Capacity, FreeBytes = Capacity - look.MusicBytes - OtherBytes, Blocker = s.Blocker,
+                CapacityBytes = Capacity, FreeBytes = Capacity - look.MusicBytes - OtherBytes, Blocker = s.Blocker, Check = s.Check,
+                PlaysProblem = s.PlaysProblem, OnTheGo = s.OnTheGo, DamagedOnTheGo = s.DamagedOnTheGo,
             },
         };
     }
@@ -266,6 +276,7 @@ public sealed class PracticeIpodAccess : IIpodAccess
     public IpodSyncResult Sync(string root, IpodSyncPlan plan, IpodSyncInput input,
         IProgress<IpodSyncProgress>? progress, CancellationToken ct, bool startFresh)
     {
+        if (_syncs) return _inner.Sync(root, plan, input, progress, ct, startFresh);
         const string cancelled = "The sync was cancelled. Nothing was changed.";
         progress?.Report(new IpodSyncProgress("Backing up your iPod's song list", 0, 0, null));
         if (ct.WaitHandle.WaitOne(400)) return Result(cancelled);

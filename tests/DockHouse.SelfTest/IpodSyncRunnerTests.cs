@@ -366,7 +366,7 @@ public static class IpodSyncRunnerTests
         var leftover = Path.Combine(r.Root, IpodTransaction.RecoveryFolder, "interrupted");
         Directory.CreateDirectory(leftover);
         File.WriteAllText(Path.Combine(leftover, "stray.txt"), "left over");
-        File.WriteAllText(Path.Combine(r.Root, "iPod_Control", "iTunes", "OTGPlaylistInfo"), "x");   // makes the sync refuse after recovery
+        File.WriteAllText(Path.Combine(r.Root, "iPod_Control", "iTunes", "iTunesStats"), "x");   // makes the sync refuse after recovery
         var input = Input(r, noRecord: true);
         var result = r.Runner.Run(r.Root, IpodSyncPlanner.Plan(input), input);
         t.True("a refusal after recovery doesn't say nothing was changed", !result.Synced && !result.Message.Contains("Nothing was changed")

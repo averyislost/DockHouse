@@ -46,6 +46,10 @@ public sealed class IpodRestore
     /// <summary>Reads both song lists and compares them. Writes nothing.</summary>
     public static IpodRestore Open(string ipodRoot, string backupFolder) => new(ipodRoot, backupFolder);
 
+    private readonly IReadOnlyList<(string Name, byte[] Data)> _otherPlays;
+    private readonly IpodPlaylistFiles _playlistFiles;
+    private readonly List<ulong> _orderNow;
+
     private IpodRestore(string root, string backup)
     {
         (_root, _backup) = (root, backup);
@@ -54,6 +58,10 @@ public sealed class IpodRestore
         _now = File.ReadAllBytes(IpodSongList.PathOn(root));
         _then = File.ReadAllBytes(IpodSongList.PathOn(backup));
         _plays = IpodSongList.ReadPlays(Path.Combine(root, "iPod_Control", "iTunes"));
+        var itunes = Path.Combine(root, "iPod_Control", "iTunes");
+        _otherPlays = IpodSongList.OtherPlays(itunes).Select(n => (n, File.ReadAllBytes(Path.Combine(itunes, n)))).ToList();
+        _playlistFiles = IpodPlaylistFiles.Read(itunes);
+        _orderNow = ITunesDbDocument.Load(_now).SongOrder().PersistentIds;
         _artworkNow = ReadArtwork(root);
         _artworkThen = ReadArtwork(backup);
 
@@ -75,8 +83,12 @@ public sealed class IpodRestore
         if (_plays is var (name, data))
         {
             var merged = ITunesDbDocument.Load(_now);
-            merged.MergePlays(name, data);
-            pending = ITunesDbReader.Read(merged.Write()).Tracks.Sum(t => (long)t.PlayCount) - now.Tracks.Sum(t => (long)t.PlayCount);
+            try
+            {
+                merged.MergePlays(name, data);
+                pending = ITunesDbReader.Read(merged.Write()).Tracks.Sum(t => (long)t.PlayCount) - now.Tracks.Sum(t => (long)t.PlayCount);
+            }
+            catch (Exception e) when (e is ITunesDbFormatException or OverflowException or NotSupportedException) { }      // a damaged file: nobody can say how many
         }
         Plan = new IpodRestorePlan(backup)
         {
@@ -106,6 +118,7 @@ public sealed class IpodRestore
         var document = ITunesDbDocument.Load(_then);
         var removing = Plan.LeftOut.Select(t => t.TrackId).ToHashSet();
         var owners = removing.Count > 0 ? document.PersistentIds(removing).Values.ToHashSet() : [];
+        document.RemoveEmptyEntries();
         document.Apply(removing, [], [], []);
 
         if (_artworkThen is not null)
@@ -128,6 +141,15 @@ public sealed class IpodRestore
             tx.Removals.Add(new IpodPrecondition($"{ITunesDir}/{name}", Hash(data)));
         }
         else tx.Preconditions.Add(new IpodPrecondition($"{ITunesDir}/{PlayCountsFile.FileName}", null));
+
+        foreach (var (other, plays) in _otherPlays)
+        {
+            tx.Writes.Add(new IpodWrite($"{ITunesDir}/{other}.bak", Data: plays));
+            tx.Removals.Add(new IpodPrecondition($"{ITunesDir}/{other}", Hash(plays)));
+        }
+        // The iPod's own playlist files name songs by their place in the list too.
+        var order = document.SongOrder().PersistentIds;
+        IpodLibrarySave.AddPlaylistFiles(tx, _playlistFiles, _playlistFiles.Follow(_orderNow, order, _orderNow, order), []);
 
         tx.Writes.Add(new IpodWrite(IpodSongList.Plain, Data: document.Write(guid)));      // the song list goes last
         tx.Preconditions.Add(new IpodPrecondition(IpodSongList.Plain, Hash(_now)));

@@ -11,7 +11,11 @@ public abstract record PlaylistEdit;
 /// A new playlist: <paramref name="TrackIds"/> (songs on the iPod), then the songs being added in the same write, given
 /// as indexes into its list of new songs (<paramref name="NewSongs"/>).
 /// </summary>
-public sealed record NewPlaylistEdit(string Name, IReadOnlyList<uint> TrackIds, IReadOnlyList<int>? NewSongs = null) : PlaylistEdit;
+public sealed record NewPlaylistEdit(string Name, IReadOnlyList<uint> TrackIds, IReadOnlyList<int>? NewSongs = null) : PlaylistEdit
+{
+    /// <summary>The iPod shows the songs in this order whatever else it knows (made by hand on the iPod).</summary>
+    public bool SortedByHand { get; init; }
+}
 
 /// <summary>
 /// Rename (<paramref name="Name"/> not null) and/or set the songs of a playlist: <paramref name="TrackIds"/> then the
@@ -136,6 +140,7 @@ public sealed partial class ITunesDbDocument
             .Select(t => t.ChildrenWith("mhod").FirstOrDefault(m => m.MhodType == MhodType.Location)?.StringValue())
             .OfType<string>().ToList();
         NoteRecordSizes();
+        var genius = PlanGenius(removing);
         SwapSongRecords(edited, removing, newMhits);
 
         // Playlists: masters list every song in order; other lists drop removed songs; new songs join their playlists.
@@ -147,6 +152,7 @@ public sealed partial class ITunesDbDocument
             foreach (var (kind, row) in PlaylistRows(2, 3, 5))
                 if (!IsMaster(kind, row) && !(podcasts.Changed && IsVisible(kind, row) && HasPodcastFlag(row)))
                     RemoveOccurrences(row, removing, hidden: !IsVisible(kind, row));
+        ApplyGenius(genius);
         AppendToPlaylists(add, newMhits, visibleRows, fresh);
         var created = ApplyPlaylistEdits(playlists, newMhits, playlistIdAllocator, fresh);
         if (renamed)
@@ -230,7 +236,12 @@ public sealed partial class ITunesDbDocument
                 {
                     var id = playlistIds.Take();
                     var members = Members(n.TrackIds, n.NewSongs);
-                    foreach (var (_, rows) in PlaylistLists()) rows.Add(NewPlaylistRow(id, n.Name, members, mhits, freshSet));
+                    foreach (var (_, rows) in PlaylistLists())
+                    {
+                        var row = NewPlaylistRow(id, n.Name, members, mhits, freshSet);
+                        if (n.SortedByHand) row.SetU32(0x2C, 1);      // sort order
+                        rows.Add(row);
+                    }
                     created.Add(id);
                     break;
                 }

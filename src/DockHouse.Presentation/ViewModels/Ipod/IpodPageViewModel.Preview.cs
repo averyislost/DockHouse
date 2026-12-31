@@ -125,6 +125,7 @@ public sealed partial class IpodPageViewModel
         var reviewPairs = new Dictionary<ulong, long>(_reviewPairs);
         var record = _startFresh ? null : _record;
         var eject = _ejectWhenDone;
+        var dropPlays = _dropPlays;
         var format = CurrentFormat();
         var podcasts = HasPodcasts;
         StartJob(Options.Debounce, () => Is(ref _planVersion, version), () =>
@@ -140,7 +141,9 @@ public sealed partial class IpodPageViewModel
                 {
                     Mode = mode, PlaylistMembers = members, ReviewPairs = reviewPairs, Ticked = ticked,
                     Selection = stored, EjectWhenDone = eject, CanConvert = Options.CanConvert,
-                    FormatFor = rules.PlanFor, FormatSettings = format,
+                    CoverFormats = look.Model?.Capabilities?.CoverFormats, CleanUpCoversFrom = Options.CleanUpCoversFrom,
+                    ShowsCovers = look.Model?.Capabilities is not { CoverFormats.Count: 0 },
+                    FormatFor = rules.PlanFor, FormatSettings = format, DropPlays = dropPlays,
                 };
                 var plan = Options.Plan(input);
                 result = MakePlanResult(input, plan, look, rules) with { FormatOptions = OptionsFor(plan, tracks, look, rules, record, unticked) };
@@ -196,6 +199,7 @@ public sealed partial class IpodPageViewModel
         ShowCapacity(r.Capacity);
         if (r.FormatOptions is { } formatOptions) FormatOptions = formatOptions;
         _planWarning = r.Plan.Warning;
+        _missingWarning = r.Plan.MissingWarning;
         _planError = null;
         RebuildNotices();
         IsPlanning = false;
@@ -211,7 +215,7 @@ public sealed partial class IpodPageViewModel
         BelowOwnFormatText = null;
         PreviewSummary = IpodPageText.PreviewWaitingForRecord;
         NextSyncLines = [];
-        _planWarning = null;
+        _planWarning = _missingWarning = null;
         RebuildNotices();
         IsPlanning = false;
         if (_look is { } look) SetBaseCapacity(look);

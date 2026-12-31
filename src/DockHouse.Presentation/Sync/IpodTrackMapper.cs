@@ -115,8 +115,21 @@ public static class IpodTrackMapper
                 Gapless = converted.SampleCount > 0,
             };
         }
-        return new IpodSongToAdd(converted?.Path ?? t.Path, song,
-            Cover: withCover ? ArtworkExtractor.TryGetImageBytes(t.Path) : null) { ReadLyrics = LyricsOf(t) };
+        var (cover, unreadable) = withCover ? ReadCover(t) : (null, false);
+        return new IpodSongToAdd(converted?.Path ?? t.Path, song, cover) { ReadLyrics = LyricsOf(t), CoverUnreadable = unreadable };
+    }
+
+    /// <summary>The song's cover. One that can't be read is tried once more, a moment later; after that the song goes without it.</summary>
+    public static (byte[]? Image, bool Unreadable) ReadCover(Track t)
+    {
+        for (var last = false; ; last = true)
+        {
+            var image = ArtworkExtractor.TryGetImageBytes(t.Path, out var failed);
+            if (image is { Length: > 0 }) return (image, false);
+            if (!failed && !t.HasEmbeddedArtwork) return (null, false);
+            if (last) return (null, true);
+            Thread.Sleep(200);
+        }
     }
 
     /// <summary>Reads a song's lyrics when the save wants them; null for a song without any.</summary>

@@ -128,7 +128,7 @@ internal sealed class WrappedAccess(IIpodAccess inner) : IIpodAccess
             Root = look.Snapshot.Root, Database = look.Snapshot.Database, Fingerprint = look.Snapshot.Fingerprint,
             NeedsRecovery = look.Snapshot.NeedsRecovery, HasPendingPlayCounts = look.Snapshot.HasPendingPlayCounts,
             HeaderTimeZoneOffset = look.Snapshot.HeaderTimeZoneOffset, FreeBytes = free,
-            CapacityBytes = look.Snapshot.CapacityBytes, Blocker = look.Snapshot.Blocker,
+            CapacityBytes = look.Snapshot.CapacityBytes, Blocker = look.Snapshot.Blocker, PlaysProblem = look.Snapshot.PlaysProblem, OnTheGo = look.Snapshot.OnTheGo, DamagedOnTheGo = look.Snapshot.DamagedOnTheGo,
         },
     };
 }

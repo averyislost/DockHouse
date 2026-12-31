@@ -192,7 +192,7 @@ public sealed class IpodContentsViewModel : IpodLinesViewModel
         var wanted = TickedSongs.Select(s => s.Id).ToHashSet();
         var ticked = wanted.Count;
         if (CopyMissing) wanted.UnionWith(_contents.NeededFor(lists));
-        var songs = _contents.OnlyOnIpod.Where(s => wanted.Contains(s.Id)).ToList();   // the iPod's order
+        var songs = _contents.Songs.Where(s => wanted.Contains(s.Id)).ToList();   // the iPod's order
         if (songs.Count > 0 && !HaveFolder()) return Task.CompletedTask;
         var lacking = CopyMissing ? null : PlaylistsNote;
         if (!_page.AskWithWindow(IpodContentsActionViewModel.ForImport(_page.Name, lists, songs, songs.Count - ticked, songs.Count > 0 ? _page.ImportFolder : null, lacking))
@@ -211,10 +211,10 @@ public sealed class IpodContentsViewModel : IpodLinesViewModel
 
     // ---------- Songs ----------
 
-    public bool HasSongs => _contents.OnlyOnIpod.Count > 0;
+    public bool HasSongs => _contents.Songs.Any();
     public string SongsHeader => $"Songs not in DockHouse ({_contents.OnlyOnIpod.Count:N0})";
     /// <summary>Said instead of the list when there is nothing to copy.</summary>
-    public string? SongsSummary => IsReady && !HasSongs ? "Every song on this iPod is in your library." : null;
+    public string? SongsSummary => IsReady && _contents.OnlyOnIpod.Count == 0 ? "Every song on this iPod is in your library." : null;
 
     private string _search = "";
     public string Search
@@ -236,11 +236,19 @@ public sealed class IpodContentsViewModel : IpodLinesViewModel
         }
     }
 
+    /// <summary>Unfolds the files the song list doesn't name, now or as soon as they are read.</summary>
+    internal void OpenUnlisted()
+    {
+        Search = "";
+        OpenLines = OpenLines.Append(IpodContentsTree.UnlistedId).ToHashSet();
+        ShowSongs();
+    }
+
     private bool IsTicked(IpodOnlySong s) => s.CanCopy && _choices.TryGetValue(s.Id, out var on) && on;
 
     private void ShowSongs()
     {
-        var found = IpodContentsTree.Search(_contents.OnlyOnIpod, _search);
+        var found = IpodContentsTree.Search(_contents.Songs.ToList(), _search);
         _lines = IpodContentsTree.Make(found, IsTicked);
         if (_search.Trim().Length > 0) OpenLines = found.Count <= OpenAllUpTo ? IpodContentsTree.Parents(_lines) : new HashSet<string>();
         ShowLines(_lines);
@@ -276,13 +284,13 @@ public sealed class IpodContentsViewModel : IpodLinesViewModel
         }
     }
 
-    private List<IpodOnlySong> TickedSongs => _contents.OnlyOnIpod.Where(IsTicked).ToList();
+    private List<IpodOnlySong> TickedSongs => _contents.Songs.Where(IsTicked).ToList();
 
 
     private long Bytes(IReadOnlyList<ulong> ids)
     {
         var wanted = ids.ToHashSet();
-        return _contents.OnlyOnIpod.Where(s => wanted.Contains(s.Id)).Sum(s => (long)s.Song.Size);
+        return _contents.Songs.Where(s => wanted.Contains(s.Id)).Sum(s => (long)s.Song.Size);
     }
 
     // ---------- Where songs go ----------
@@ -308,7 +316,7 @@ public sealed class IpodContentsViewModel : IpodLinesViewModel
     {
         get
         {
-            if ((_contents.OnlyOnIpod.FirstOrDefault(IsTicked) ?? _contents.OnlyOnIpod.FirstOrDefault(s => s.CanCopy)) is not { } song) return null;
+            if ((_contents.Songs.FirstOrDefault(IsTicked) ?? _contents.Songs.FirstOrDefault(s => s.CanCopy)) is not { } song) return null;
             var track = new Track();
             IpodImporter.Fill(track, song.Song);
             return RipNaming.PathInside(_page.ImportFolder ?? "", IpodImporter.FileInfoFor(track),

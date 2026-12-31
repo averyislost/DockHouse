@@ -84,6 +84,12 @@ public static class IpodOverviewTree
             {
                 var groupId = $"{id}/{i}:{g.Key}";
                 var songs = g.ToList();
+                // What is wrong comes first here; playlists aren't songs.
+                if (s.Kind == IpodPreviewKind.Repair && g.Key == IpodPageText.UnusedCovers)
+                    return new IpodOverviewNode(groupId, s.Kind, g.Key, "", "", Albums(groupId, s.Kind, songs));
+                if (s.Kind == IpodPreviewKind.Repair)
+                    return new IpodOverviewNode(groupId, s.Kind, g.Key, songs.Any(l => l.Album is not null) ? IpodPreview.Items(songs) : TimeFormat.Count(songs.Count, "playlist", "playlists"),
+                        "", Albums(groupId, s.Kind, songs));
                 return new IpodOverviewNode(groupId, s.Kind, IpodPreview.Items(songs), g.Key, "", Albums(groupId, s.Kind, songs));
             }).ToList()
             : Albums(id, s.Kind, s.Lines);

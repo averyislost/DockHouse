@@ -18,7 +18,12 @@ public sealed record IpodSongToAdd(string SourceFile, NewIpodTrack Track, byte[]
 {
     /// <summary>Gives the song's lyrics. Asked only for the newest nanos, which keep them in a database of their own as well.</summary>
     public Func<string?>? ReadLyrics { get; init; }
+    /// <summary>It has a cover, but the picture couldn't be read: the song goes without, and is named in <see cref="IpodSaveResult.CoversLeftOut"/>.</summary>
+    public bool CoverUnreadable { get; init; }
 }
+
+/// <summary>Something about the covers went wrong while the change was being made up. Nothing has been written yet.</summary>
+internal sealed class CoverTroubleException(string reason, Exception? inner = null) : Exception(reason, inner);
 
 /// <summary>What a save did. <see cref="RemovedFiles"/> includes the old files of songs given new audio.</summary>
 public sealed record IpodSaveResult(int PlayCountsMerged, IReadOnlyList<AddedIpodTrack> Added, IReadOnlyList<string> RemovedFiles, byte[] Database,
@@ -30,7 +35,19 @@ public sealed record IpodSaveResult(int PlayCountsMerged, IReadOnlyList<AddedIpo
     /// <summary>Where each song given new audio now lives on the iPod (like iPod_Control/Music/F00/ABCD.m4a, the same form
     /// as <see cref="RemovedFiles"/>), by track id.</summary>
     public IReadOnlyDictionary<uint, string> ReplacedLocations { get; init; } = new Dictionary<uint, string>();
+
+    /// <summary>With <see cref="IpodChangeSet.SkipBadCovers"/>: the covers that weren't sent, and why.</summary>
+    public IReadOnlyList<IpodCoverLeftOut> CoversLeftOut { get; init; } = [];
+
+    /// <summary>The ordinary playlists made of the iPod's On-The-Go ones.</summary>
+    public IReadOnlyList<string> OnTheGo { get; init; } = [];
+    /// <summary>Playlist files of the iPod's own that couldn't be read or followed: only a .bak copy is left of each.</summary>
+    public IReadOnlyList<string> SetAside { get; init; } = [];
 }
+
+/// <summary>A cover a save left out: of a song already on the iPod (<paramref name="TrackId"/>) or a new one (<paramref name="Key"/>).</summary>
+/// <param name="Lasting">It would fail the same way next time.</param>
+public sealed record IpodCoverLeftOut(uint? TrackId, string? Key, byte[] Image, string Reason, bool Lasting);
 
 /// <summary>
 /// One save to the iPod, the way iOpenPod publishes a Library write:
@@ -56,6 +73,9 @@ public sealed partial class IpodLibrarySave
     private readonly string _playsName;                // "Play Counts" or PlayCounts.plist
     private readonly byte[]? _playCounts;
     private readonly byte[]? _artwork;
+    private bool _dropPlays;
+    private IReadOnlyList<(string Name, byte[] Data)> _otherPlays = [];
+    private IpodPlaylistFiles _playlistFiles = IpodPlaylistFiles.None;
 
     /// <summary>
     /// The iPod's database as opened, for building change sets (track ids, playlists, locations). Treat it as
@@ -78,33 +98,26 @@ public sealed partial class IpodLibrarySave
         Document = ITunesDbDocument.Load(database);
     }
 
-    /// <summary>The refusal message if the iTunes folder holds a play-history or playlist file DockHouse can't merge yet, else null.</summary>
-    internal static string? FindBlocker(string itunesFolder)
-    {
-        foreach (var file in Directory.EnumerateFiles(itunesFolder))
-        {
-            var name = Path.GetFileName(file).ToLowerInvariant();
-            if (name.EndsWith(".bak") || name.EndsWith(".backup") || name == "play counts") continue;
-            // Either file of plays is merged, but never both: they could hold the same plays.
-            if (name == "playcounts.plist" && !File.Exists(Path.Combine(itunesFolder, PlayCountsFile.FileName))) continue;
-            if (name.StartsWith("playcounts") || name.StartsWith("itunesstats") || name.StartsWith("otgplaylist")
-                || name.StartsWith("on-the-go") || Regex.IsMatch(name, @"^geniusplaylist_[1-9][0-9]*\.plist$"))
-                return $"The iPod has a \"{Path.GetFileName(file)}\" file (play history or an On-The-Go/Genius playlist) that DockHouse can't merge yet. {NothingChanged}";
-        }
-        return null;
-    }
+    /// <summary>Follows a problem with the iPod's plays.</summary>
+    internal const string WithoutPlays = " On the Sync tab, \"Sync without those plays\" leaves them out. " + NothingChanged;
 
-    /// <summary>Read the iPod's database. Refuses play-history files that aren't ported yet (they'd be lost).</summary>
-    public static IpodLibrarySave Open(string ipodRoot)
+    /// <summary>Read the iPod's database. Refuses files with plays that can't be merged (they'd be lost), unless <paramref name="dropPlays"/>.</summary>
+    /// <param name="dropPlays">Leave out the plays made on the iPod: their files are only kept as .bak copies. For when they can't be read, and
+    /// the person said so.</param>
+    public static IpodLibrarySave Open(string ipodRoot, bool dropPlays = false)
     {
         if (IpodTransaction.IsUnfinished(ipodRoot))
             IpodTransaction.Recover(ipodRoot);
         var itunes = Path.Combine(ipodRoot, "iPod_Control", "iTunes");
-        if (FindBlocker(itunes) is { } blocker) throw new NotSupportedException(blocker);
+        if (!dropPlays && IpodSongList.OtherPlaysProblem(itunes) is { } problem) throw new NotSupportedException(problem + WithoutPlays);
         var artwork = Path.Combine(ipodRoot, "iPod_Control", "Artwork", "ArtworkDB");
         var where = IpodSongList.Locate(ipodRoot);
         var save = new IpodLibrarySave(ipodRoot, where, File.ReadAllBytes(IpodSongList.PathOn(ipodRoot)), IpodSongList.ReadPlays(itunes),
-            File.Exists(artwork) ? File.ReadAllBytes(artwork) : null);
+            File.Exists(artwork) ? File.ReadAllBytes(artwork) : null)
+        {
+            _dropPlays = dropPlays, _playlistFiles = IpodPlaylistFiles.Read(itunes),
+            _otherPlays = dropPlays ? IpodSongList.OtherPlays(itunes).Select(n => (n, File.ReadAllBytes(Path.Combine(itunes, n)))).ToList() : [],
+        };
         if (save.Document.ForNano) save.ReadNanoFiles();
         return save;
     }
@@ -134,7 +147,7 @@ public sealed partial class IpodLibrarySave
             capabilities: capabilities);
 
     /// <summary>
-    /// Apply every change of one sync in one save, in this order: merge Play Counts → remove songs → edit songs → point
+    /// Apply every change of one sync in one save, in this order: merge Play Counts → take entries for nothing out of playlists → remove songs → edit songs → point
     /// songs at new audio files → add songs → playlist changes → covers (taken away, changed, new songs') → sign. New song files (replacements and adds)
     /// are published first, then cover pictures, ArtworkDB, "Play Counts.bak" and the iTunesDB last; removed songs'
     /// files and replaced songs' old files are deleted only after that. Anything refused stops the save before the
@@ -151,6 +164,28 @@ public sealed partial class IpodLibrarySave
         bool dryRun = false, IReadOnlyList<IthmbFormat>? coverFormats = null, IProgress<IpodCopyProgress>? progress = null,
         CancellationToken ct = default, Models.IpodCapabilities? capabilities = null)
     {
+        try { return SaveOnce(changes, firewireGuid, deviceZone, pathStart, dryRun, coverFormats, progress, ct, capabilities, null); }
+        catch (CoverTroubleException e) when (changes.SkipBadCovers)
+        {
+            // Everything but the covers, as iOpenPod does when its artwork step fails.
+            return SaveOnce(changes, firewireGuid, deviceZone, pathStart, dryRun, coverFormats, progress, ct, capabilities, e.Message);
+        }
+    }
+
+    /// <summary><paramref name="noCovers"/>: why this save leaves the iPod's covers as they are, or null.</summary>
+    private IpodSaveResult SaveOnce(IpodChangeSet changes, byte[]? firewireGuid, TimeZoneInfo? deviceZone, int? pathStart, bool dryRun,
+        IReadOnlyList<IthmbFormat>? coverFormats, IProgress<IpodCopyProgress>? progress, CancellationToken ct, Models.IpodCapabilities? capabilities, string? noCovers)
+    {
+        // Trouble with a cover, but never with the disk, the memory or a Stop: those still stop the save.
+        T Covers<T>(Func<T> work)
+        {
+            if (!changes.SkipBadCovers) return work();
+            try { return work(); }
+            catch (Exception e) when (e is not (IOException or UnauthorizedAccessException or OutOfMemoryException or OperationCanceledException or CoverTroubleException))
+            {
+                throw new CoverTroubleException("the iPod's list of covers can't take new ones", e);
+            }
+        }
         var removeTrackIds = changes.Remove;
         var add = changes.Add;
         var playsRel = $"{ITunesDir}/{_playsName}";
@@ -169,7 +204,15 @@ public sealed partial class IpodLibrarySave
         Validate(changes);
         CheckSongList(capabilities, firewireGuid);
         coverFormats ??= CoverArt.ClassicFormats;
-        var artwork = _artwork is null ? null : ArtworkDbDocument.Parse(_artwork);
+        var leftOut = new List<IpodCoverLeftOut>();
+        var covers = new Dictionary<string, RgbImage>();
+        ArtworkDbDocument? artwork;
+        if (changes.SkipBadCovers)
+        {
+            (changes, artwork) = WithUsableCovers(changes, coverFormats, covers, leftOut, noCovers);
+            add = changes.Add;
+        }
+        else artwork = _artwork is null ? null : ArtworkDbDocument.Parse(_artwork);
         var hasCovers = add.Any(s => s.Cover is not null) || changes.Covers.Any(c => c.Image is not null);
         if (hasCovers && artwork is not null)
         {
@@ -178,7 +221,6 @@ public sealed partial class IpodLibrarySave
                 throw new NotSupportedException($"This iPod stores covers in a format DockHouse doesn't know ({string.Join(", ", unknown)}). {NothingChanged}");
         }
         // Prepare covers before touching anything, so a bad image stops the save early.
-        var covers = new Dictionary<string, RgbImage>();
         foreach (var song in add.Where(s => s.Cover is not null))
         {
             var key = Hash(song.Cover!);
@@ -195,16 +237,20 @@ public sealed partial class IpodLibrarySave
         // iOpenPod handles them. Removing a cover a song doesn't have changes nothing.
         var trackOrder = Document.Tracks.Select((m, i) => (Id: m.U32(TrackIdOffset), i)).GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.First().i);
         var coverOwners = changes.Covers.Count > 0 ? Document.PersistentIds(changes.Covers.Select(c => c.TrackId).ToList()) : new Dictionary<uint, ulong>();
-        var coverChanges = changes.Covers.OrderBy(c => trackOrder[c.TrackId])
+        var coverChanges = Covers(() => changes.Covers.OrderBy(c => trackOrder[c.TrackId])
             .Select(c => (Change: c, Owner: coverOwners[c.TrackId],
                 Old: artwork?.ResolveImageId(coverOwners[c.TrackId], Document.DirectArtworkId(c.TrackId)) ?? 0u))
-            .Where(c => c.Change.Image is not null || c.Old != 0).ToList();
+            // An entry that can't be built on: the cover gets a new one of its own.
+            .Select(c => changes.SkipBadCovers && c.Change.Image is not null && c.Old != 0 && !artwork!.CanBuildOn(c.Old, coverFormats) ? (c.Change, c.Owner, Old: 0u) : c)
+            .Where(c => c.Change.Image is not null || c.Old != 0).ToList());
 
         // Every save edits its own fresh copy of the database as opened; Document (the view) is never changed, so a dry
         // run, or a refused save, can be followed by a real save on the same object.
         var document = ITunesDbDocument.Load(_database);
         document.TargetVersion = capabilities?.DatabaseVersion;
-        var merged = _playCounts is null ? 0 : document.MergePlays(_playsName, _playCounts);
+        var merged = _playCounts is null || _dropPlays ? 0 : document.MergePlays(_playsName, _playCounts);
+        document.RemoveEmptyEntries();     // with them in it, a change to such a playlist would be refused
+        var orderBefore = document.SongOrder();
         var removedOwners = removeTrackIds.Count > 0 ? document.PersistentIds(removeTrackIds) : new Dictionary<uint, ulong>();
 
         // Name new files: never reuse a name a current or to-be-removed song uses, or that already exists on disk.
@@ -225,7 +271,7 @@ public sealed partial class IpodLibrarySave
             var location = allocator.Allocate(ext.Length > 0 ? ext : IpodAudioFormats.Extension(r.Update.Encoding!.Value));
             updates.Add(r.Update with { Location = location, SizeBytes = (uint)new FileInfo(r.SourceFile).Length });
             replacedNew[r.Update.TrackId] = location;
-            tx.Writes.Add(new IpodWrite(location, SourceFile: r.SourceFile));
+            tx.Writes.Add(new IpodWrite(location, SourceFile: r.SourceFile) { ExpectedLength = updates[^1].SizeBytes });
             if (locations[r.Update.TrackId] is { } old) replacedLocations.Add(old);
         }
         foreach (var song in add)
@@ -233,7 +279,7 @@ public sealed partial class IpodLibrarySave
             var ext = Path.GetExtension(song.SourceFile).TrimStart('.');
             var location = allocator.Allocate(ext.Length > 0 ? ext : IpodAudioFormats.Extension(song.Track.Encoding));
             tracks.Add(song.Track with { Location = location });
-            tx.Writes.Add(new IpodWrite(location, SourceFile: song.SourceFile));
+            tx.Writes.Add(new IpodWrite(location, SourceFile: song.SourceFile) { ExpectedLength = song.Track.SizeBytes });
         }
 
         // Playlists name new songs by key; the database edit takes their position in the list of new songs.
@@ -248,6 +294,11 @@ public sealed partial class IpodLibrarySave
             DeleteIpodPlaylist d => new DeletePlaylistEdit(d.PersistentId),
             _ => throw new NotSupportedException($"Unknown playlist change. {NothingChanged}"),
         }).ToList();
+        // The On-The-Go playlists come first, as iOpenPod has them.
+        var onTheGo = OnTheGoPlaylists(document, _playlistFiles, changes.Playlists.Select(p => p switch { CreateIpodPlaylist c => c.Name, SetIpodPlaylist s => s.Name, _ => null }).OfType<string>().ToList(),
+                out var usedFiles, out var damagedLists)
+            .Select(p => p with { TrackIds = WithoutRemoved(p.TrackIds, removeTrackIds.ToHashSet(), changes.StandIns) }).Where(p => p.TrackIds.Count > 0).ToList();
+        edits.InsertRange(0, onTheGo);
         if (changes.StandIns.Count > 0)
             edits.AddRange(document.StandInEdits(changes.StandIns, removeTrackIds.ToHashSet(),
                 edits.Select(e => e switch { ChangePlaylistEdit c => c.PersistentId, DeletePlaylistEdit d => d.PersistentId, _ => 0ul }).ToHashSet()));
@@ -269,7 +320,7 @@ public sealed partial class IpodLibrarySave
         // Apply reports new playlist ids in the order of their NewPlaylistEdits, which is the order of the
         // CreateIpodPlaylist changes (edits above keep the change set's order).
         var createdPlaylists = new Dictionary<string, ulong>();
-        var created = 0;
+        var created = onTheGo.Count;
         foreach (var c in changes.Playlists.OfType<CreateIpodPlaylist>()) createdPlaylists[c.Key] = applied.CreatedPlaylists[created++];
 
         // Covers: pictures are appended to the .ithmb files (existing bytes never change), then ArtworkDB is written.
@@ -290,7 +341,7 @@ public sealed partial class IpodLibrarySave
                 : new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
             var appender = new IthmbAppender(onIpod, artwork.ReferencedExtents(), MaxIthmbFileBytes);
             var before = artwork.Images.Count;
-            var map = artwork.AddCovers(links, covers, coverFormats, appender, maxArtworkRef, capabilities?.ExtraCoverRecord ?? true);
+            var map = Covers(() => artwork.AddCovers(links, covers, coverFormats, appender, maxArtworkRef, capabilities?.ExtraCoverRecord ?? true));
             coversAdded = artwork.Images.Count - before;
             foreach (var (change, owner, _) in coverChanges.Where(c => c.Change.Image is not null)) document.SetArtwork(change.TrackId, map[owner]);
             foreach (var a in added.Where(a => map.ContainsKey(a.PersistentId))) document.SetArtwork(a.TrackId, map[a.PersistentId]);
@@ -313,7 +364,8 @@ public sealed partial class IpodLibrarySave
         byte[]? artworkBytes = null;
         if (artwork is not null)
         {
-            var bytes = artwork.Serialize();
+            var bytes = Covers(artwork.Serialize);
+            if (changes.SkipBadCovers && hasCovers && bytes.Length > capabilities?.DatabaseLimitBytes) throw new CoverTroubleException("the iPod can't hold a longer list of covers");
             if (_artwork is null || !bytes.AsSpan().SequenceEqual(_artwork))
             {
                 artworkBytes = bytes;
@@ -337,6 +389,10 @@ public sealed partial class IpodLibrarySave
         var database = lists[^1].Data;
         if (capabilities is not null) CheckSize(database.Length, artworkBytes?.Length ?? 0, capabilities.DatabaseLimitBytes);
         if (_playCounts is not null) tx.Writes.Add(new IpodWrite(playsRel + ".bak", Data: _playCounts));
+        foreach (var (name, data) in _otherPlays) SetAside(name, data);
+        var orderAfter = document.SongOrder();
+        var playlistFiles = _playlistFiles.Follow(orderBefore.TrackIds, orderAfter.TrackIds, orderBefore.PersistentIds, orderAfter.PersistentIds, usedFiles);
+        AddPlaylistFiles(tx, _playlistFiles, playlistFiles, usedFiles);
         foreach (var (path, data) in lists) tx.Writes.Add(new IpodWrite(path, Data: data));      // the song list goes last
 
         tx.Preconditions.Add(new IpodPrecondition(_databaseRel, Hash(_database)));
@@ -346,7 +402,7 @@ public sealed partial class IpodLibrarySave
         if (_playCounts is not null) tx.Removals.Add(new IpodPrecondition(playsRel, Hash(_playCounts)));
         else tx.Preconditions.Add(new IpodPrecondition(playsRel, null));
         var removedFiles = new List<string>();
-        foreach (var location in removedLocations.Concat(replacedLocations))
+        foreach (var location in removedLocations.Concat(replacedLocations).Concat(changes.DeleteFiles.Distinct(StringComparer.OrdinalIgnoreCase)))
         {
             var rel = location.TrimStart(':').Replace(':', '/');
             var full = Path.Combine(_root, rel.Replace('/', Path.DirectorySeparatorChar));
@@ -355,8 +411,101 @@ public sealed partial class IpodLibrarySave
             removedFiles.Add(rel);
         }
         if (!dryRun) tx.Execute(progress, ct);
-        return new IpodSaveResult(merged, added, removedFiles, database, artworkBytes, coversAdded) { CreatedPlaylists = createdPlaylists, ReplacedLocations = replacedNew };
+        return new IpodSaveResult(merged, added, removedFiles, database, artworkBytes, coversAdded) { CreatedPlaylists = createdPlaylists, ReplacedLocations = replacedNew, CoversLeftOut = leftOut, OnTheGo = onTheGo.Select(p => p.Name).ToList(),
+            SetAside = damagedLists.Concat(playlistFiles.SetAside).ToList() };
+
+        void SetAside(string name, byte[] data)
+        {
+            tx.Writes.Add(new IpodWrite($"{ITunesDir}/{name}.bak", Data: data));
+            tx.Removals.Add(new IpodPrecondition($"{ITunesDir}/{name}", Hash(data)));
+        }
     }
+
+    private static List<uint> WithoutRemoved(IReadOnlyList<uint> songs, HashSet<uint> removed, IReadOnlyDictionary<uint, uint> standIns) =>
+        songs.Select(s => standIns.TryGetValue(s, out var stays) ? stays : s).Where(s => !removed.Contains(s)).ToList();
+
+    /// <summary>
+    /// The On-The-Go playlists on the iPod as new ordinary ones, "On-The-Go 1" and so on (the next free number when the iPod has one of that
+    /// name). None in the few song lists that can't take a playlist: there the files stay, so nothing is lost and nothing stops.
+    /// </summary>
+    internal static List<NewPlaylistEdit> OnTheGoPlaylists(ITunesDbDocument document, IpodPlaylistFiles files, IReadOnlyList<string> alsoTaken,
+        out IReadOnlyList<string> used, out IReadOnlyList<string> damaged)
+    {
+        (used, damaged) = ([], []);
+        if (files.Files.Count == 0 || !document.TakesPlaylists()) return [];
+        var ids = document.SongOrder().TrackIds;
+        var names = document.PlaylistNames().Concat(alsoTaken).Select(n => n.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var made = new List<NewPlaylistEdit>();
+        foreach (var list in files.OnTheGo(ids.Count, out used, out damaged))
+        {
+            var number = list.Number + 1;
+            while (!names.Add($"On-The-Go {number}")) number++;
+            made.Add(new NewPlaylistEdit($"On-The-Go {number}", list.Songs.Select(p => (uint)ids[p]).ToList()) { SortedByHand = true });
+        }
+        return made;
+    }
+
+    /// <summary>What happened to the iPod's playlist files, as part of the same change. Used ones stay as .bak copies, as iOpenPod keeps them.</summary>
+    internal static void AddPlaylistFiles(IpodTransaction tx, IpodPlaylistFiles files, IpodPlaylistFiles.Changes changes, IReadOnlyCollection<string> used)
+    {
+        var data = files.Files.ToDictionary(f => f.Name, f => f.Data);
+        foreach (var name in used.Concat(changes.SetAside)) tx.Writes.Add(new IpodWrite($"{ITunesDir}/{name}.bak", Data: data[name]));
+        foreach (var name in used.Concat(changes.SetAside).Concat(changes.Removals)) tx.Removals.Add(new IpodPrecondition($"{ITunesDir}/{name}", Hash(data[name])));
+        foreach (var (name, now) in changes.Writes)
+        {
+            tx.Writes.Add(new IpodWrite($"{ITunesDir}/{name}", Data: now));
+            tx.Preconditions.Add(new IpodPrecondition($"{ITunesDir}/{name}", Hash(data[name])));
+        }
+    }
+
+    /// <summary>
+    /// The changes without the covers that can't be used, each prepared once into <paramref name="covers"/>. A damaged cover list is left
+    /// as it is (null), and no cover is sent.
+    /// </summary>
+    private (IpodChangeSet Changes, ArtworkDbDocument? Artwork) WithUsableCovers(IpodChangeSet changes, IReadOnlyList<IthmbFormat> formats,
+        Dictionary<string, RgbImage> covers, List<IpodCoverLeftOut> leftOut, string? noCovers)
+    {
+        ArtworkDbDocument? artwork = null;
+        (string Reason, bool Lasting)? none = noCovers is null ? null : (noCovers, false);
+        if (none is null) try { artwork = _artwork is null ? null : ArtworkDbDocument.Parse(_artwork); }
+        catch (Exception e) when (e is ArtworkDbFormatException or ArgumentException or IndexOutOfRangeException) { none = ("the iPod's list of covers is damaged", false); }
+        if (artwork?.WhyNoCovers(formats) is { } why) none = (why, true);
+        var bad = new Dictionary<string, string>();
+        (string Reason, bool Lasting)? WhyNot(byte[] image)
+        {
+            if (none is not null) return none;
+            var key = Hash(image);
+            if (!covers.ContainsKey(key) && !bad.ContainsKey(key))
+                try { covers[key] = CoverArt.Prepare(image, formats.Max(f => Math.Max(f.Width, f.Height))); }
+                catch (Exception e) when (e is not OutOfMemoryException) { bad[key] = e is CoverDecodeException ? e.Message.TrimEnd('.') : CantRead; }
+            return bad.TryGetValue(key, out var reason) ? (reason, true) : null;
+        }
+        var add = changes.Add.Select(song =>
+        {
+            if (song.CoverUnreadable)
+            {
+                leftOut.Add(new IpodCoverLeftOut(null, song.Key, [], CantRead, false));
+                return song;
+            }
+            if (song.Cover is not { } cover || WhyNot(cover) is not { } no) return song;
+            leftOut.Add(new IpodCoverLeftOut(null, song.Key, cover, no.Reason, no.Lasting));
+            return song with { Cover = null };
+        }).ToList();
+        var changed = changes.Covers.Where(c =>
+        {
+            if (c.Unreadable)
+            {
+                leftOut.Add(new IpodCoverLeftOut(c.TrackId, null, [], CantRead, false));
+                return false;
+            }
+            if (c.Image is not { } cover || WhyNot(cover) is not { } no) return true;
+            leftOut.Add(new IpodCoverLeftOut(c.TrackId, null, cover, no.Reason, no.Lasting));
+            return false;
+        }).ToList();
+        return (changes with { Add = add, Covers = changed }, artwork);
+    }
+
+    private const string CantRead = "the picture can't be read";
 
     /// <summary>The iPod loads its whole song list into memory: past the model's limit it would show no music.</summary>
     private static void CheckSize(long database, long artwork, long limit)
@@ -401,6 +550,17 @@ public sealed partial class IpodLibrarySave
             if (!File.Exists(song.SourceFile)) throw new FileNotFoundException($"A song file to copy is missing. {NothingChanged}", song.SourceFile);
             if (new FileInfo(song.SourceFile).Length != song.Track.SizeBytes)
                 throw new ArgumentException($"\"{song.Track.Title}\": the size given doesn't match the file. {NothingChanged}");
+        }
+        if (changes.DeleteFiles.Count > 0)
+        {
+            var used = IpodCheck.FilesUsed(_root, onIpod.Values);
+            foreach (var file in changes.DeleteFiles)
+            {
+                if (!file.StartsWith("iPod_Control/Music/", StringComparison.OrdinalIgnoreCase) || file.Contains('\\') || file.Contains(':') || file.Split('/').Any(p => p is "" or "." or ".."))
+                    throw new ArgumentException($"\"{file}\" isn't in the iPod's music folder. {NothingChanged}");
+                if (used.Contains(Path.Combine(_root, file.Replace('/', Path.DirectorySeparatorChar))))
+                    throw new ArgumentException($"A song on the iPod uses \"{file}\". {NothingChanged}");
+            }
         }
         var covered = new HashSet<uint>();
         foreach (var c in changes.Covers)

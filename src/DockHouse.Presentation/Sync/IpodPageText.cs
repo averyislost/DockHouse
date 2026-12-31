@@ -47,7 +47,7 @@ public static class IpodPageText
     /// </summary>
     public static string ResultLine(IpodSyncResult result, DateTime localNow, CultureInfo culture) =>
         result.Synced && !result.Incomplete
-            ? $"Last sync: Added {result.Added.ToString("N0", culture)}, updated {result.Updated.ToString("N0", culture)}, removed {result.Removed.ToString("N0", culture)}. Synced {localNow.ToString("t", culture)}."
+            ? $"Last sync: Added {result.Added.ToString("N0", culture)}, updated {result.Updated.ToString("N0", culture)}, removed {result.Removed.ToString("N0", culture)}{(result.Repaired > 0 ? $", repaired {result.Repaired.ToString("N0", culture)}" : "")}{(result.Freed > 0 ? $", freed {TimeFormat.Size(result.Freed)}" : "")}. Synced {localNow.ToString("t", culture)}."
             : result.Message;
 
     /// <summary>Like <see cref="Unplugged"/> but without "Nothing was changed.", for when the runner had already changed the iPod.</summary>
@@ -65,6 +65,32 @@ public static class IpodPageText
     /// <summary>The overview's warning before many songs are removed.</summary>
     public static string BigRemoval(int count) =>
         $"This sync removes {count.ToString("N0", CultureInfo.CurrentCulture)} songs from your iPod. Open the Remove line to check them first.";
+
+    /// <summary>averyislost's words (Dec 31 2026). "Can be": another program or a person may have deleted the files.</summary>
+    public static string ManyMissing(int count) =>
+        $"{count.ToString("N0", CultureInfo.CurrentCulture)} songs appear to be missing from this iPod. This can be a warning sign of disk failure. Select them under Repairs if you want to copy them again.";
+
+    public const string RepairsDontFit = "There isn't enough room on this iPod for the repairs, so they aren't selected. The rest can sync.";
+
+    public const string UnusedCovers = "Unused covers";
+    public static string FreeUpCovers(long bytes) => $"Free up {TimeFormat.Size(bytes)}: covers of songs that are no longer on this iPod";
+    public static string NoRoomForCovers(long needed) => $"needs {TimeFormat.Size(needed)} free on the iPod while it works";
+    public static string CoversNotFreed(string why) => $"The space of unused covers wasn't freed: {why}. Everything else was synced.";
+    public const string MissingCovers = "Covers missing from the iPod";
+    public const string MissingFiles = "Song files missing from the iPod";
+    public const string MissingAndNotInLibrary = "Files missing, and not in your library";
+    public const string Unlisted = "Not in the iPod's song list";
+    public static string UnlistedFiles(int count, long bytes) => (count == 1 ? "1 music file on this iPod isn't" : $"{count.ToString("N0", CultureInfo.CurrentCulture)} music files on this iPod aren't")
+        + $" in its song list ({TimeFormat.Size(bytes)}).";
+    /// <summary>On the Sync tab while playlists made on the iPod wait there.</summary>
+    public static string OnTheGoWaiting(int n) => (n == 1 ? "An On-The-Go playlist made on this iPod is" : $"{n:N0} On-The-Go playlists made on this iPod are")
+        + " kept as " + (n == 1 ? "an ordinary playlist" : "ordinary playlists") + " with the next sync. After that, you can import " + (n == 1 ? "it" : "them") + " under On This iPod.";
+    public const string SyncWithoutPlaysTitle = "Sync without those plays?";
+    public const string SyncWithoutPlaysQuestion = "Plays, skips and ratings made on the iPod since its last sync will be lost. Your songs, playlists and everything DockHouse already knows stay. Nothing on the iPod changes until you press Sync.";
+    public const string PlaysLeftOut = "The next sync leaves out the plays, skips and ratings made on the iPod since its last sync, because DockHouse can't read them.";
+    public static string PlaylistsSetAside(int n) =>
+        (n == 1 ? "A playlist made on the iPod couldn't be read, so it was" : $"{n:N0} playlists made on the iPod couldn't be read, so they were") + " left out. Your songs and other playlists are fine.";
+    public const string EmptyEntries = "Playlists with songs that no longer exist";
 
     /// <summary>"58.3 GB free now, 52.4 GB free after".</summary>
     public static string FreeNowAndAfter(IpodCapacity c) => c.ThisSync == 0
@@ -188,10 +214,12 @@ public static class IpodPageText
         return notes;
     }
 
-    /// <summary>Songs not in the library are deleted for good; null without songs.</summary>
-    public static string? RemoveWarning(int songs) => songs switch
+    /// <summary>Songs not in the library are deleted for good; null without songs. <paramref name="inLibrary"/> more are copies of songs in the library.</summary>
+    public static string? RemoveWarning(int songs, int inLibrary = 0) => songs switch
     {
-        0 => null,
+        0 when inLibrary == 0 => null,
+        0 => inLibrary == 1 ? "The file is deleted from the iPod. The song is in your DockHouse library." : "The files are deleted from the iPod. The songs are in your DockHouse library.",
+        _ when inLibrary > 0 => $"The songs are deleted from the iPod. {(songs == 1 ? "1 of them isn't" : $"{songs:N0} of them aren't")} in your DockHouse library, so {(songs == 1 ? "it" : "they")} will be gone for good unless you import {(songs == 1 ? "it" : "them")} first.",
         1 => "The song is deleted from the iPod. It isn't in your DockHouse library, so it will be gone for good unless you import it first.",
         _ => "The songs are deleted from the iPod. They aren't in your DockHouse library, so they will be gone for good unless you import them first.",
     };

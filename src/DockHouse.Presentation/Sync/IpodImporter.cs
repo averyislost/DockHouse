@@ -40,7 +40,7 @@ public sealed class IpodImporter(MusicLibrary library, IIpodAccess access)
 
     public IpodImportOutcome Run(IpodImportRequest request, IProgress<IpodSyncProgress>? progress = null, CancellationToken ct = default)
     {
-        var songs = request.Contents.OnlyOnIpod.ToDictionary(s => s.Id);
+        var songs = request.Contents.Songs.ToDictionary(s => s.Id);
         var wanted = request.Songs.Distinct().Where(id => songs.TryGetValue(id, out var s) && s.CanCopy).Select(id => songs[id].Song).ToList();
         if (wanted.Count > 0 && WhyNotThere(request, wanted) is { } reason)
             return new IpodImportOutcome(IpodWorkResult.Refused(reason + " " + NothingCopied), new IpodImportNotes([], [], []));
@@ -73,6 +73,9 @@ public sealed class IpodImporter(MusicLibrary library, IIpodAccess access)
         private readonly List<string> _problems = [];
         private readonly List<(IpodTrack Song, IpodCopyFailure Why)> _failed = [];
         private readonly List<IpodSongLink> _links = [];
+        /// <summary>Copied from files the song list doesn't name: there is no iPod song to link them with, so the next sync adds them.</summary>
+        private readonly List<long> _unlinked = [];
+        private readonly HashSet<ulong> _unlisted = request.Contents.Unlisted.Select(s => s.Id).ToHashSet();
         private readonly List<(Track Track, IpodTrack Song, SideValues Plays)> _waiting = [];
         private readonly Dictionary<ulong, long> _copied = [];
         private readonly List<IpodPlaylistLink> _lists = [];
@@ -200,6 +203,12 @@ public sealed class IpodImporter(MusicLibrary library, IIpodAccess access)
                 // The folder watcher may have been quicker: then the library has the file, but not what only the iPod knew.
                 if (!ReferenceEquals(added, track))
                     _library.Update([added.Id], t => { Fill(t, song); SetPlays(t, song, plays, Unix(song.DateAddedRaw)); });
+                if (_unlisted.Contains(song.DbTrackId))
+                {
+                    _unlinked.Add(added.Id);
+                    _copied[song.DbTrackId] = added.Id;
+                    continue;
+                }
                 string? cover = null;
                 try { cover = importer._access.CoverHash(added) ?? IpodSongLink.NoCover; }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
@@ -224,7 +233,7 @@ public sealed class IpodImporter(MusicLibrary library, IIpodAccess access)
                     _problems.Add($"\"{list.Name}\" wasn't imported: none of its songs are in your library.");
                     continue;
                 }
-                var made = _library.CreatePlaylist(string.IsNullOrWhiteSpace(list.Name) ? "iPod playlist" : list.Name.Trim());
+                var made = _library.CreatePlaylist(IpodPlaylistNames.ForImport(list.Name, IpodPlaylistNames.IpodName(request.Snapshot.Database), _library.Playlists.Select(p => p.Name)));
                 _library.AddToPlaylist(made.Id, ids);
                 _made.Add(made.Name);
                 // Linked, a sync makes the iPod's playlist the same as this one. Not when DockHouse can't change it there, and not
@@ -257,7 +266,7 @@ public sealed class IpodImporter(MusicLibrary library, IIpodAccess access)
             else if (_made.Count > 1) parts.Add($"Imported {_made.Count} playlists.");
             else if (request.Playlists.Count > 0) parts.Add("No playlists were imported.");
             return new IpodImportOutcome(new IpodWorkResult(_copied.Count + _made.Count > 0, string.Join(" ", parts), _problems),
-                new IpodImportNotes(_links, _lists, _keptOff));
+                new IpodImportNotes(_links, _lists, _keptOff) { Unlinked = _unlinked });
         }
 
         private static string Songs(int n) => n == 1 ? "1 song" : $"{n:N0} songs";

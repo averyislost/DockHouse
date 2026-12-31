@@ -112,9 +112,9 @@ public static class IpodFormatAdvisor
         DockHouse.IPod.Device.IpodSnapshot ipod, IpodDeviceRecord? record, IReadOnlySet<string> unticked)
     {
         var removed = plan.Remove.Where(r => !r.Item.Unticked).Select(r => r.OnIpod.DbTrackId).ToHashSet();
-        var onIpod = plan.OnIpod.Where(l => !removed.Contains(l.Value.DbTrackId)).ToDictionary(l => l.Key, l => (long)l.Value.Size);
+        var onIpod = plan.OnIpod.Where(l => !removed.Contains(l.Value.DbTrackId)).ToDictionary(l => l.Key, l => plan.MissingFiles.Contains(l.Value.DbTrackId) ? 0L : l.Value.Size);
         var adds = plan.Add.Where(a => !a.Item.Unticked).Select(a => a.Song.Id).ToHashSet();
-        var newAudio = plan.ReplaceAudio.Where(r => !r.Item.Unticked).Select(r => r.Song.Id).ToHashSet();
+        var newAudio = plan.Repair.Concat(plan.ReplaceAudio).Where(r => !r.Item.Unticked).Select(r => r.Song.Id).ToHashSet();
         var sentAs = new Dictionary<long, string>();
         foreach (var link in record?.Songs ?? [])
             if (link.SentAs is { } key && link.LibraryTrackId is { } id) sentAs[id] = key;

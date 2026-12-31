@@ -34,6 +34,7 @@ public sealed class IpodOverviewViewModel : IpodLinesViewModel
         {
             var list = new List<string>();
             if (Page.Plan is { IsBigRemoval: true } plan) list.Add(IpodPageText.BigRemoval(plan.Remove.Count(r => !r.Item.Unticked)));
+            if (Page.Plan?.MissingWarning is { } missing) list.Add(missing);
             if (Page.Plan?.Warning is { } warning) list.Add(warning);
             if (Page.WontFitText is { } wontFit) list.Add(wontFit);
             if (Page.BelowOwnFormatText is { } below) list.Add(below);

@@ -67,7 +67,7 @@ public static partial class IpodSyncPlanner
             var removed = RemovedTicked();
             var made = newLinks.ToDictionary(l => l.IpodPersistentId);
             var replaced = Replace.Where(r => IsTicked(r.Item1)).Select(r => r.Item2.Id).ToHashSet();
-            var sent = Update.Where(u => IsTicked(u.Item1)).Select(u => u.Item2.Id).Concat(replaced).ToHashSet();
+            var sent = Update.Concat(Covers).Where(u => IsTicked(u.Item1)).Select(u => u.Item2.Id).Concat(replaced).ToHashSet();
             var result = new List<IpodSongLink>();
             foreach (var song in IpodSongs)
             {

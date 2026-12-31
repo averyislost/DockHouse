@@ -176,6 +176,10 @@ public sealed class IpodSongLink
     /// </summary>
     public string? CoverHash { get; set; }
     public const string NoCover = "none";
+    /// <summary>Before the fingerprint of a cover that can't be used: it isn't sent again until the song's file has another one.</summary>
+    public const string BadCover = "bad:";
+    /// <summary>Before the fingerprint of a cover (when known) that wasn't sent though nothing is wrong with the picture: it is sent once the iPod can take it.</summary>
+    public const string LaterCover = "later:";
     /// <summary>0-100, both sides equal after the sync.</summary>
     public int Rating { get; set; }
     public int PlayCount { get; set; }

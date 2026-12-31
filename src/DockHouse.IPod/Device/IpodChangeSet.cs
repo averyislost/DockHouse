@@ -43,7 +43,11 @@ public sealed record DeleteIpodPlaylist(ulong PersistentId) : IpodPlaylistChange
 /// As iOpenPod does, the old cover entry and its pictures stay in the ArtworkDB and .ithmb files (other songs may share
 /// them); only its link back to this song is cleared. New songs take their cover from <see cref="IpodSongToAdd.Cover"/>.
 /// </summary>
-public sealed record IpodCoverChange(uint TrackId, byte[]? Image);
+public sealed record IpodCoverChange(uint TrackId, byte[]? Image)
+{
+    /// <summary>The new cover couldn't be read (<see cref="Image"/> is null): with <see cref="IpodChangeSet.SkipBadCovers"/> the song keeps its cover.</summary>
+    public bool Unreadable { get; init; }
+}
 
 /// <summary>Everything one sync changes, applied in one save: removals → updates → replacements → adds → playlists → covers.</summary>
 public sealed record IpodChangeSet
@@ -59,6 +63,16 @@ public sealed record IpodChangeSet
     public IReadOnlyList<IpodSongToAdd> Add { get; init; } = [];
     public IReadOnlyList<IpodPlaylistChange> Playlists { get; init; } = [];
     public IReadOnlyList<IpodCoverChange> Covers { get; init; } = [];
+    /// <summary>
+    /// A cover that can't be used is left out and named in <see cref="IpodSaveResult.CoversLeftOut"/>, instead of stopping the save: a sync must
+    /// not fail over a picture.
+    /// </summary>
+    public bool SkipBadCovers { get; init; }
+    /// <summary>
+    /// Music files that no song uses, to delete (relative, like iPod_Control/Music/F00/ABCD.mp3). Refused outside the music folder, and when a
+    /// song uses the file by the time of the save.
+    /// </summary>
+    public IReadOnlyList<string> DeleteFiles { get; init; } = [];
     /// <summary>A new name for the iPod itself; null = as it is.</summary>
     public string? DeviceName { get; init; }
 }

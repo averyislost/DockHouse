@@ -14,8 +14,25 @@ namespace DockHouse.IPod.Device;
 /// </summary>
 public sealed record IpodWrite(string Path, string? SourceFile = null, byte[]? Data = null, long PrefixLength = 0)
 {
+    /// <summary>What the song list says about the size of <see cref="SourceFile"/>: another size means the file changed meanwhile.</summary>
+    public long? ExpectedLength { get; init; }
     public bool IsAppend => SourceFile is not null && Data is not null;
     public long Length => IsAppend ? PrefixLength + Data!.LongLength : Data?.LongLength ?? new FileInfo(SourceFile!).Length;
+}
+
+/// <summary>A file on this PC that couldn't be copied: gone, changed or unreadable. The iPod isn't to blame, and is as it was.</summary>
+public sealed class IpodSourceException(string file, string reason, Exception? inner = null) : IOException($"\"{Path.GetFileName(file)}\": {reason}.", inner)
+{
+    public string SourceFile { get; } = file;
+    /// <summary>Such as "its file is missing".</summary>
+    public string Reason { get; } = reason;
+
+    public static string ReasonOf(Exception e) => e switch
+    {
+        FileNotFoundException or DirectoryNotFoundException => "its file is missing",
+        UnauthorizedAccessException => "its file can't be opened",
+        _ => "its file can't be read",
+    };
 }
 
 /// <summary>
@@ -125,7 +142,13 @@ public sealed class IpodTransaction
 
         Check(Preconditions);
         Check(Removals);
-        var need = Writes.Sum(w => w.Length) * 2 + (1 << 20);    // staged copy + backups of replaced files, roughly
+        var before = new Dictionary<string, (long, DateTime)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var w in Writes.Where(w => w is { SourceFile: not null, Data: null }))
+        {
+            before[w.SourceFile!] = FromPc(w.SourceFile!, () => Stamp(w.SourceFile!));
+            if (w.ExpectedLength is { } size && size != before[w.SourceFile!].Item1) throw new IpodSourceException(w.SourceFile!, "its file changed during the sync");
+        }
+        var need = Writes.Sum(w => w is { SourceFile: { } file, Data: null } ? before[file].Item1 : w.Length) * 2 + (1 << 20);    // staged copy + backups of replaced files, roughly
         var drive = new DriveInfo(System.IO.Path.GetPathRoot(System.IO.Path.GetFullPath(_root))!);
         if (drive.IsReady && drive.AvailableFreeSpace < need)
             throw new IOException($"Not enough free space on the iPod (needs about {need / 1048576} MB).");
@@ -137,7 +160,8 @@ public sealed class IpodTransaction
         try
         {
             // 1. Stage and back up.
-            var bytesTotal = Writes.Sum(w => w.Length);
+            long LengthOf(IpodWrite w) => w is { SourceFile: { } file, Data: null } ? before[file].Item1 : w.Length;
+            var bytesTotal = Writes.Sum(LengthOf);
             long bytesDone = 0;
             for (var i = 0; i < Writes.Count; i++)
             {
@@ -149,8 +173,10 @@ public sealed class IpodTransaction
                 var stagePath = System.IO.Path.Combine(folder, stage);
                 if (w.IsAppend) CopyPrefixThenData(w.SourceFile!, w.PrefixLength, w.Data!, stagePath);
                 else if (w.Data is { } data) WriteDurably(stagePath, data);
-                else CopyDurably(w.SourceFile!, stagePath);
-                var hash = Sha256Of(w);
+                else CopyFromPc(w.SourceFile!, stagePath);
+                var fromPc = w is { SourceFile: not null, Data: null };
+                var hash = fromPc ? FromPc(w.SourceFile!, () => Sha256Of(w)) : Sha256Of(w);
+                if (fromPc && FromPc(w.SourceFile!, () => Stamp(w.SourceFile!)) != before[w.SourceFile!]) throw new IpodSourceException(w.SourceFile!, "its file changed during the sync");
                 if (!string.Equals(Sha256Of(stagePath), hash, StringComparison.OrdinalIgnoreCase))
                     throw new IOException($"The copy of {w.Path} on the iPod doesn't match the original.");
                 string? backup = null;
@@ -160,7 +186,7 @@ public sealed class IpodTransaction
                     CopyDurably(target, System.IO.Path.Combine(folder, backup));
                 }
                 entries.Add(new Entry(w.Path, stage, backup, hash));
-                bytesDone += w.Length;
+                bytesDone += LengthOf(w);
             }
             progress?.Report(new IpodCopyProgress(Writes.Count, Writes.Count, bytesTotal, bytesTotal, null));
             cancel.ThrowIfCancellationRequested();   // the last chance to stop: nothing has been published yet
@@ -274,6 +300,24 @@ public sealed class IpodTransaction
         using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20);
         using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 20);
         input.CopyTo(output, 1 << 20);
+        output.Flush(flushToDisk: true);
+    }
+
+    private static (long, DateTime) Stamp(string file) => new FileInfo(file) is var f && f.Exists ? (f.Length, f.LastWriteTimeUtc) : throw new FileNotFoundException(null, file);
+
+    /// <summary>Reads a file on this PC: what goes wrong there is that file's fault, not the iPod's.</summary>
+    private static T FromPc<T>(string source, Func<T> read)
+    {
+        try { return read(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new IpodSourceException(source, IpodSourceException.ReasonOf(e), e); }
+    }
+
+    private static void CopyFromPc(string source, string destination)
+    {
+        using var input = FromPc(source, () => new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20));
+        using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 20);
+        var buffer = new byte[1 << 20];
+        while (FromPc(source, () => input.Read(buffer, 0, buffer.Length)) is > 0 and var n) output.Write(buffer, 0, n);
         output.Flush(flushToDisk: true);
     }
 
