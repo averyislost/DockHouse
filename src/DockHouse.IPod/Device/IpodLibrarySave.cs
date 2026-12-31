@@ -255,7 +255,7 @@ public sealed partial class IpodLibrarySave
         // One database write for everything, as iOpenPod does. Even an empty change set is a write (the Play Counts
         // merge), and every write starts by repairing a dataset 2 that disagrees with dataset 3; with nothing to repair,
         // an empty Apply changes nothing.
-        var applied = document.Apply(removeTrackIds, updates, tracks, edits, deviceZone);
+        var applied = document.Apply(removeTrackIds, updates, tracks, edits, deviceZone, changes.DeviceName);
         var added = applied.Added;
         var removedLocations = applied.RemovedLocations;
         var maxArtworkRef = document.MaxArtworkIdRef;   // before any cover is taken away, as iOpenPod counts it

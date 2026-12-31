@@ -58,8 +58,6 @@
             <MenuItem Header="_Edit">
                 <MenuItem Header="{Binding UndoLabel}" Command="{Binding UndoCommand}" InputGestureText="Ctrl+Z" />
                 <Separator />
-                <MenuItem Header="Select _All" Click="OnSelectAllClick" InputGestureText="Ctrl+A" IsEnabled="{Binding ShowsSongs}" />
-                <Separator />
                 <MenuItem Header="Get _Info" Command="{Binding GetInfoCommand}" InputGestureText="Ctrl+I" />
                 <MenuItem Header="_Rating" IsEnabled="{Binding CanEditSelection}">
                     <MenuItem Header="★★★★★" Command="{Binding SetRatingCommand}" CommandParameter="5" InputGestureText="Ctrl+5" />
@@ -78,10 +76,7 @@
                 <MenuItem Header="Playback _Settings…" Command="{Binding PlaybackSettingsCommand}" InputGestureText="Ctrl+," />
             </MenuItem>
             <MenuItem Header="_View">
-                <MenuItem Header="_Cover Flow" Command="{Binding ShowCoverFlowCommand}" IsChecked="{Binding ShowCoverFlow, Mode=OneWay}" InputGestureText="Ctrl+1" />
-                <MenuItem Header="Column _Browser" Command="{Binding ShowBrowserCommand}" IsChecked="{Binding ShowBrowser, Mode=OneWay}" InputGestureText="Ctrl+2" />
-                <Separator />
-                <MenuItem Header="_Up Next" Command="{Binding ToggleUpNextCommand}" IsChecked="{Binding ShowUpNext, Mode=OneWay}" InputGestureText="Ctrl+U" />
+                <!-- Cover Flow, Browser and Up Next are buttons at the top right (Ctrl+1, Ctrl+2, Ctrl+U), not menu items. -->
                 <MenuItem Header="P_orthole" Command="{Binding TogglePortholeCommand}" IsChecked="{Binding IsPortholeOpen, Mode=OneWay}" />
                 <MenuItem Header="Now Playing Sho_ws">
                     <MenuItem Header="_Bars" Command="{Binding SetSpotCommand}" CommandParameter="Bars" IsChecked="{Binding SpotIsBars, Mode=OneWay}" />
@@ -91,8 +86,7 @@
                 <MenuItem Header="Show Current _Song" Command="{Binding FocusNowPlayingCommand}" InputGestureText="Ctrl+L" IsEnabled="{Binding HasNowPlaying}" />
                 <Separator />
                 <MenuItem Header="_Dark Mode" Command="{Binding ToggleThemeCommand}" IsChecked="{Binding IsDarkTheme, Mode=OneWay}" />
-                <!-- Accent Colour ▸ Blue, Graphite, Green…: a colour dot each, the current one ticked (AccentMenuItem).
-                     Alt+V, A (not C: Cover Flow already has it). -->
+                <!-- Accent Colour ▸ Blue, Graphite, Green…: a colour dot each, the current one ticked (AccentMenuItem). -->
                 <MenuItem Header="_Accent Colour" ItemsSource="{Binding AccentItems}">
                     <MenuItem.ItemContainerStyle>
                         <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
@@ -149,18 +143,10 @@
                 <MenuItem Header="_Mini Player" Command="{Binding ShowMiniPlayerCommand}" InputGestureText="Ctrl+Shift+M" />
             </MenuItem>
             <MenuItem Header="_Controls">
-                <MenuItem Header="{Binding PlayPauseLabel}" Command="{Binding PlayPauseCommand}" InputGestureText="Space" IsEnabled="{Binding CanPlayPause}" />
-                <MenuItem Header="_Stop" Click="OnStopClick" IsEnabled="{Binding HasNowPlaying}" />
-                <MenuItem Header="_Next Song" Command="{Binding NextCommand}" InputGestureText="Ctrl+Right" IsEnabled="{Binding HasNowPlaying}" />
-                <MenuItem Header="_Previous Song" Command="{Binding PreviousCommand}" InputGestureText="Ctrl+Left" IsEnabled="{Binding HasNowPlaying}" />
-                <Separator />
+                <!-- Play, Previous, Next, Shuffle and Repeat are buttons at the top left, not menu items. Stop is Ctrl+. only. -->
                 <MenuItem Header="Play Ne_xt" Command="{Binding PlayNextCommand}" IsEnabled="{Binding HasSelection}" />
                 <MenuItem Header="_Add to Up Next" Command="{Binding AddToUpNextCommand}" IsEnabled="{Binding HasSelection}" />
                 <MenuItem Header="C_lear Up Next" Command="{Binding ClearUpNextCommand}" IsEnabled="{Binding HasUpNext}" />
-                <Separator />
-                <MenuItem Header="S_huffle" Command="{Binding ToggleShuffleCommand}" IsChecked="{Binding Shuffle, Mode=OneWay}" />
-                <!-- "Repeat off" → "Repeat all" → "Repeat one", like the toolbar button -->
-                <MenuItem Header="{Binding RepeatLabel}" Command="{Binding CycleRepeatCommand}" IsChecked="{Binding IsRepeatOn, Mode=OneWay}" />
                 <Separator />
                 <!-- Clicking a ticked "Stop After…" item again turns it off. -->
                 <MenuItem Header="Stop After This S_ong" Command="{Binding StopAfterSongCommand}" IsChecked="{Binding IsStopAfterSong, Mode=OneWay}" IsEnabled="{Binding HasNowPlaying}" />

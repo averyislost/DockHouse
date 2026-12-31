@@ -7,7 +7,7 @@ using DockHouse.IPod.ITunesDb;
 namespace DockHouse.IPod.Device;
 
 /// <summary>Why a backup was made. Unknown: made before backups were labelled.</summary>
-public enum IpodBackupReason { Unknown, Sync, Removal, Restore, Manual }
+public enum IpodBackupReason { Unknown, Sync, Removal, Restore, Manual, Rename }
 
 /// <summary>
 /// What <c>dockhouse-backup.json</c> in a backup says. <see cref="Owner"/> is <see cref="IpodIdentity.FileKey"/> (a hash, as the

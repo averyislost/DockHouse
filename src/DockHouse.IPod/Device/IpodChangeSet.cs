@@ -59,4 +59,6 @@ public sealed record IpodChangeSet
     public IReadOnlyList<IpodSongToAdd> Add { get; init; } = [];
     public IReadOnlyList<IpodPlaylistChange> Playlists { get; init; } = [];
     public IReadOnlyList<IpodCoverChange> Covers { get; init; } = [];
+    /// <summary>A new name for the iPod itself; null = as it is.</summary>
+    public string? DeviceName { get; init; }
 }

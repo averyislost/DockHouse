@@ -6,7 +6,7 @@ namespace DockHouse.App.Views;
 
 /// <summary>
 /// Themed replacement for MessageBox (confirmations, warnings, info). Lines containing a tab are laid out
-/// as a two-column table, e.g. keyboard shortcuts.
+/// as a two-column table, under a heading if the line above them has no tab, e.g. keyboard shortcuts.
 /// </summary>
 public partial class MessageWindow : Window
 {
@@ -29,6 +29,23 @@ public partial class MessageWindow : Window
     /// <summary>Shows a message with one button.</summary>
     public static void Inform(Window? owner, string title, string message) =>
         Create(owner, title, message, "OK", null).ShowDialog();
+
+    /// <summary>Shows a long message in a small window that scrolls and can be resized, e.g. the keyboard shortcuts.</summary>
+    public static void InformScrolling(Window? owner, string title, string message)
+    {
+        var w = Create(owner, title, message, "OK", null);
+        w.SizeToContent = SizeToContent.Manual;
+        w.ResizeMode = ResizeMode.CanResizeWithGrip;
+        w.Width = 540;
+        w.Height = 440;
+        w.MinWidth = 440;
+        w.MinHeight = 260;
+        w.BodyScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+        w.Body.Margin = new Thickness(0, 0, 12, 0);   // room beside the scroll bar
+        w.BodyScroll.Focusable = true;   // so the arrow and Page keys scroll; Enter and Esc still close
+        w.Loaded += (_, _) => w.BodyScroll.Focus();
+        w.ShowDialog();
+    }
 
     /// <summary>Asks a yes/no question; true if the person chose <paramref name="okLabel"/>.</summary>
     public static bool Ask(Window? owner, string title, string message, string okLabel = "OK", string cancelLabel = "Cancel") =>
@@ -106,13 +123,26 @@ public partial class MessageWindow : Window
     private void BuildBody(string message)
     {
         Grid? table = null;
+        Grid.SetIsSharedSizeScope(Body, true);   // the descriptions of every section start at the same place
         foreach (var paragraph in message.Replace("\r\n", "\n").Split("\n\n"))
         {
             var lines = paragraph.Split('\n');
+            // A heading line above "key<TAB>description" lines starts a section.
+            if (lines.Length > 1 && !lines[0].Contains('\t') && lines.Skip(1).All(l => l.Contains('\t')))
+            {
+                var heading = new TextBlock
+                {
+                    Text = lines[0], FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, Body.Children.Count == 0 ? 0 : 10, 0, 4),
+                };
+                heading.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+                Body.Children.Add(heading);
+                lines = lines[1..];
+            }
             if (lines.All(l => l.Contains('\t')))
             {
                 table = new Grid { Margin = new Thickness(0, 0, 0, 10) };
-                table.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                table.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, SharedSizeGroup = "Keys" });
                 table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 foreach (var line in lines)
                 {

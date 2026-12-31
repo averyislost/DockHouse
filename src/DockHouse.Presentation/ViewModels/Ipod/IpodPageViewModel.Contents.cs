@@ -6,7 +6,7 @@ namespace DockHouse.Presentation.ViewModels;
 
 /// <summary>What keeps an iPod's page busy.</summary>
 /// <remarks><see cref="Remove"/>: playlists and/or songs taken off the iPod.</remarks>
-public enum IpodWork { Sync, Import, Remove, BackUp, Restore, SetUp, Erase }
+public enum IpodWork { Sync, Import, Remove, BackUp, Restore, SetUp, Erase, Rename }
 
 public enum IpodPageTab { Sync, Contents, Backups }
 
@@ -216,7 +216,7 @@ public sealed partial class IpodPageViewModel
                 LastSyncFailed = failed;
                 ShowResult(result.Message, problem: failed, only: kind switch
                 {
-                    IpodWork.SetUp or IpodWork.Erase => null,
+                    IpodWork.SetUp or IpodWork.Erase or IpodWork.Rename => null,
                     IpodWork.BackUp or IpodWork.Restore => IpodPageTab.Backups,
                     _ => IpodPageTab.Contents,
                 });

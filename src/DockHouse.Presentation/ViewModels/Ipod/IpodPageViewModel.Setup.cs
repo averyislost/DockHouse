@@ -55,6 +55,7 @@ public sealed partial class IpodPageViewModel
             nameof(ShowsSyncButton), nameof(ShowsContentsButtons), nameof(ShowsBackupsButtons) }) OnPropertyChanged(name);
         SetUpCommand.RaiseCanExecuteChanged();
         EraseCommand.RaiseCanExecuteChanged();
+        RenameCommand.RaiseCanExecuteChanged();
     }
 
     /// <summary>Why the iPod can't be set up now, or null.</summary>

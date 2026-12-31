@@ -21,7 +21,7 @@ public static class IpodModelSyncTests
             string? problem = null;
             try { problem = One(dir, generation); }
             catch (Exception e) { problem = e.ToString().ReplaceLineEndings(" "); }
-            t.True($"{IpodModelCatalog.ShortName(generation)}: add with covers, edit, remove; nothing is left to do after each sync", problem is null, problem);
+            t.True($"{IpodModelCatalog.ShortName(generation)}: add with covers, rename, edit, remove; nothing is left to do after each sync", problem is null, problem);
         }
     }
 
@@ -66,6 +66,28 @@ public static class IpodModelSyncTests
         var runner = new IpodSyncRunner(r.Library, r.Records, r.Tags, _ => new IpodGuid(GuidHex, "test", GuidCheck.Unchecked), _ => model, r.BackupRoot);
         var before = IpodSnapshot.Read(r.Root).Database.Tracks.Count;
 
+        var guid = Convert.FromHexString(GuidHex);
+        bool Signed(byte[] bytes) => capabilities.Checksum switch
+        {
+            IpodChecksum.Hash58 => Hash58.Verify(bytes, guid),
+            IpodChecksum.Hash72 => Hash58.Verify(bytes, guid) && Hash72.FromDatabase(bytes) is not null,
+            IpodChecksum.HashAB => HashAb.Verify(bytes, guid),
+            _ => BitConverter.ToUInt16(bytes, 0x30) == 0,
+        };
+
+        string? Rename()
+        {
+            const string name = "Renamed ü iPod";
+            var result = TestAccess.Renamer(r, model: model).Rename(r.Root, Identity, name);
+            if (!result.Done || result.Problems.Count > 0) return $"rename: {result.Message} {string.Join(" ", result.Problems)}";
+            var bytes = File.ReadAllBytes(itunes);
+            if (ITunesDbReader.Read(bytes).Playlists.First(p => p.IsMaster).Name != name) return "rename: another name on the iPod";
+            if (!Signed(bytes)) return "rename: wrong signature";
+            if (!capabilities.UsesCompressedDatabase) return null;
+            using var library = SqliteFile.Open(File.ReadAllBytes(Path.Combine(NanoFolder(r.Root), "Library.itdb")));
+            return library.Query("SELECT name FROM container").Any(row => row[0] as string == name) ? null : "rename: Library.itdb has another name";
+        }
+
         string? Sync(string what, int added, int updated, int removed, int left)
         {
             var input = Input(r) with { CoverHash = IpodSyncRunner.CoverHashOf };
@@ -77,14 +99,7 @@ public static class IpodModelSyncTests
             var bytes = File.ReadAllBytes(itunes);
             var tracks = ITunesDbReader.Read(bytes).Tracks.Count;
             if (tracks != left) return $"{what}: {tracks} songs on the iPod, expected {left}";
-            var guid = Convert.FromHexString(GuidHex);
-            if (!(capabilities.Checksum switch
-            {
-                IpodChecksum.Hash58 => Hash58.Verify(bytes, guid),
-                IpodChecksum.Hash72 => Hash58.Verify(bytes, guid) && Hash72.FromDatabase(bytes) is not null,
-                IpodChecksum.HashAB => HashAb.Verify(bytes, guid),
-                _ => BitConverter.ToUInt16(bytes, 0x30) == 0,
-            })) return $"{what}: wrong signature";
+            if (!Signed(bytes)) return $"{what}: wrong signature";
             if (capabilities.UsesCompressedDatabase)
             {
                 // The nano reads its small databases, not the song list: they must hold the same songs, and the backup must have them too.
@@ -99,6 +114,7 @@ public static class IpodModelSyncTests
         if (Sync("add", 3, 0, 0, before + 3) is { } first) return first;
         var songs = r.Library.Snapshot();
         r.Tags.ApplyAsync([songs[0].Id], new TagEdit { Title = "Renamed on the PC", Album = "Another Album" }).GetAwaiter().GetResult();
+        if (Rename() is { } notRenamed) return notRenamed;
         if (Sync("edit", 0, 1, 0, before + 3) is { } second) return second;
         r.Library.Remove([songs[1].Id]);
         return Sync("remove", 0, 0, 1, before + 2);

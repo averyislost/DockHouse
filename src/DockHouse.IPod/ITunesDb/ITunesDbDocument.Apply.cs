@@ -41,14 +41,15 @@ public sealed partial class ITunesDbDocument
     /// browse indexes and composer ids are worked out once, and every new playlist entry gets its private id in one
     /// pass in document order at the end. Anything refused leaves the document exactly as it was.
     /// </summary>
+    /// <param name="deviceName">A new name for the iPod (the title of its master playlists); null = as it is.</param>
     public ApplyResult Apply(IReadOnlyCollection<uint> remove, IReadOnlyList<IpodTrackUpdate> updates, IReadOnlyList<NewIpodTrack> add,
-        IReadOnlyList<PlaylistEdit> playlists, TimeZoneInfo? deviceZone = null)
+        IReadOnlyList<PlaylistEdit> playlists, TimeZoneInfo? deviceZone = null, string? deviceName = null)
     {
         // A full copy of the tree, once per write (not per song), so any refusal can put it back exactly.
         var backup = Root.Clone();
         try
         {
-            return ApplyCore(remove, updates, add, playlists, deviceZone);
+            return ApplyCore(remove, updates, add, playlists, deviceZone, deviceName);
         }
         catch
         {
@@ -63,10 +64,10 @@ public sealed partial class ITunesDbDocument
     }
 
     private ApplyResult ApplyCore(IReadOnlyCollection<uint> remove, IReadOnlyList<IpodTrackUpdate> updates, IReadOnlyList<NewIpodTrack> add,
-        IReadOnlyList<PlaylistEdit> playlists, TimeZoneInfo? deviceZone)
+        IReadOnlyList<PlaylistEdit> playlists, TimeZoneInfo? deviceZone, string? deviceName)
     {
         // ---------- checks (nothing changes yet) ----------
-        if (playlists.Count > 0) RequirePlaylistLayout();
+        if (playlists.Count > 0 || deviceName is not null) RequirePlaylistLayout();
         else RequireSupportedLayout();
         var removing = remove.ToHashSet();
         var removedTracks = CheckRemoval(removing);
@@ -106,6 +107,8 @@ public sealed partial class ITunesDbDocument
         keptIds.UnionWith(newMhits.Select(m => m.U32(OffTrackId)));
         var playlistChanged = CheckPlaylistEdits(playlists, add.Count, keptIds, removing, add);
 
+        var renamed = deviceName is not null && CheckDeviceName(deviceName);
+
         var structural = removing.Count > 0 || add.Count > 0;
         var originalTracks = Tracks.ToList();
         var before = originalTracks.Select(BrowseTrack.FromMhit).ToList();
@@ -117,7 +120,7 @@ public sealed partial class ITunesDbDocument
 
         // ---------- reconcile ----------
         var repaired = SynchronizeCompanion();      // bring dataset 2 in line with dataset 3 first
-        if (!structural && edited.Count == 0 && !playlistChanged && !podcasts.Changed)
+        if (!structural && edited.Count == 0 && !playlistChanged && !renamed && !podcasts.Changed)
         {
             // Nothing else to do: a dataset 2 that disagreed with dataset 3 was still repaired, and that repair is a
             // change of its own (resolve's mirror_repair), so the companion step (which re-sorts the datasets) follows.
@@ -127,7 +130,7 @@ public sealed partial class ITunesDbDocument
         var albumIndexes = ReadAlbumIndexes(songsBefore);
         var existingRows = PlaylistRows(2, 3).Select(p => (p.Kind, PlaylistIdOf(p.Row))).ToHashSet();
         var occurrences = OccurrenceAllocator();
-        if (structural || browseChanged || playlistChanged || repaired || podcasts.Changed) EnsureCompanion(occurrences);
+        if (structural || browseChanged || playlistChanged || renamed || repaired || podcasts.Changed) EnsureCompanion(occurrences);
 
         var locations = removedTracks
             .Select(t => t.ChildrenWith("mhod").FirstOrDefault(m => m.MhodType == MhodType.Location)?.StringValue())
@@ -146,6 +149,9 @@ public sealed partial class ITunesDbDocument
                     RemoveOccurrences(row, removing, hidden: !IsVisible(kind, row));
         AppendToPlaylists(add, newMhits, visibleRows, fresh);
         var created = ApplyPlaylistEdits(playlists, newMhits, playlistIdAllocator, fresh);
+        if (renamed)
+            foreach (var (kind, row) in PlaylistRows(2, 3))
+                if (IsMaster(kind, row)) EditText(row, MhodType.Title, deviceName!, first: true);
         if (podcasts.Changed) ListEpisodes(podcasts, playlistIdAllocator, fresh);
 
         // reconcile_hidden / ensure_master_indexes: every index after adding or removing songs, otherwise the ones
@@ -175,6 +181,16 @@ public sealed partial class ITunesDbDocument
         SynchronizeCompanion();
         return new ApplyResult(locations,
             add.Select((spec, i) => new AddedIpodTrack(newMhits[i].U32(OffTrackId), newMhits[i].U64(OffPersistentId), spec.Location)).ToList(), created);
+    }
+
+    /// <summary>Checks a new name for the iPod. Returns whether it differs from the one a master playlist has now.</summary>
+    private bool CheckDeviceName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Any(char.IsControl) || !IsValidUtf16(name))
+            throw new ArgumentException($"That name can't be used for an iPod. {NothingChanged}");
+        var masters = PlaylistRows(2, 3).Where(p => IsMaster(p.Kind, p.Row)).ToList();
+        if (masters.Count == 0) throw new NotSupportedException($"This iPod's song list has no place for a name. {NothingChanged}");
+        return masters.Any(p => PlaylistName(p.Row) != name);
     }
 
     /// <summary>Songs: edited records replace the stored ones, removed ones go, new ones are appended.</summary>

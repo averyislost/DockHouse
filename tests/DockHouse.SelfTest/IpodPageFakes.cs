@@ -116,6 +116,7 @@ internal sealed class WrappedAccess(IIpodAccess inner) : IIpodAccess
     public string? Eject(string root) => inner.Eject(root);
     public string? CoverHash(DockHouse.Core.Models.Track track) => inner.CoverHash(track);
     public bool IsPresent(string root) => inner.IsPresent(root);
+    public IpodWorkResult Rename(string root, string identity, string name, IProgress<IpodSyncProgress>? progress, CancellationToken ct) => inner.Rename(root, identity, name, progress, ct);
     public IIpodBackups? Backups => inner.Backups;
     public IIpodSetup? Setup => inner.Setup;
 
@@ -219,10 +220,13 @@ internal static class TestAccess
     /// that records calls in <paramref name="ejects"/> and returns <paramref name="ejectAnswer"/>.</summary>
     public static IpodAccess For(IpodSyncRunnerTests.Rig rig, IIpodSyncRunner runner, List<string> ejects, string? ejectAnswer = null, IpodBackups? backups = null, IpodSetup? setup = null) =>
         new(rig.Records, runner, _ => new IpodGuid(IpodSyncRunnerTests.GuidHex, "test", GuidCheck.Unchecked), _ => TestModels.Classic,
-            root => { ejects.Add(root); return ejectAnswer; }, Remover(rig), backups, setup);
+            root => { ejects.Add(root); return ejectAnswer; }, Remover(rig), backups, setup, Renamer(rig));
 
     public static IpodBackups Backups(IpodSyncRunnerTests.Rig rig, DockHouse.IPod.Models.IpodModelResult? model = null) =>
         new(rig.Library, rig.Records, _ => new IpodGuid(IpodSyncRunnerTests.GuidHex, "test", GuidCheck.Unchecked), _ => model ?? TestModels.Classic, rig.BackupRoot);
+
+    public static IpodRenamer Renamer(IpodSyncRunnerTests.Rig rig, IpodGuid? guid = null, DockHouse.IPod.Models.IpodModelResult? model = null, Action<string, string>? label = null) =>
+        new(rig.Records, _ => guid ?? new IpodGuid(IpodSyncRunnerTests.GuidHex, "test", GuidCheck.Unchecked), _ => model ?? TestModels.Classic, label, rig.BackupRoot);
 
     public static IpodPlaylistRemover Remover(IpodSyncRunnerTests.Rig rig, IpodGuid? guid = null, DockHouse.IPod.Models.IpodModelResult? model = null) =>
         new(rig.Records, _ => guid ?? new IpodGuid(IpodSyncRunnerTests.GuidHex, "test", GuidCheck.Unchecked), _ => model ?? TestModels.Classic, rig.BackupRoot);

@@ -15,6 +15,7 @@ public sealed class IpodAccess : IIpodAccess
     private readonly Func<string, IpodModelResult> _identifyModel;
     private readonly Func<string, string?> _eject;
     private readonly IpodPlaylistRemover? _remover;
+    private readonly IpodRenamer? _renamer;
     private readonly object _choicesLock = new();
 
     public IIpodBackups? Backups { get; }
@@ -26,9 +27,10 @@ public sealed class IpodAccess : IIpodAccess
     /// <param name="backups">The Backups tab's work; null = not offered.</param>
     /// <param name="setup">Set Up… and Erase…; null = not offered.</param>
     /// <param name="remover">Takes playlists off the iPod; null = not offered (it answers so).</param>
+    /// <param name="renamer">Renames the iPod; null = not offered (it answers so).</param>
     public IpodAccess(IpodDeviceRecordStore records, IIpodSyncRunner runner,
         Func<string, IpodGuid?> resolveGuid, Func<string, IpodModelResult> identifyModel, Func<string, string?> eject, IpodPlaylistRemover? remover = null,
-        IpodBackups? backups = null, IpodSetup? setup = null)
+        IpodBackups? backups = null, IpodSetup? setup = null, IpodRenamer? renamer = null)
     {
         Setup = setup;
         if (setup is not null) setup.OneAtATime = work => WithChoicesLock(work);
@@ -36,6 +38,7 @@ public sealed class IpodAccess : IIpodAccess
         // A restore changes the notes, so it waits its turn like a sync.
         if (backups is not null) backups.OneAtATime = work => WithChoicesLock(work);
         _remover = remover;
+        _renamer = renamer;
         _records = records;
         _runner = runner;
         _resolveGuid = resolveGuid;
@@ -179,6 +182,10 @@ public sealed class IpodAccess : IIpodAccess
         IProgress<IpodSyncProgress>? progress, CancellationToken ct) => _remover is null
             ? IpodWorkResult.Refused("Nothing can be removed from the iPod here. " + NothingChanged)
             : WithChoicesLock(() => _remover.Remove(root, identity, playlists, progress, ct, songs));
+
+    public IpodWorkResult Rename(string root, string identity, string name, IProgress<IpodSyncProgress>? progress, CancellationToken ct) => _renamer is null
+        ? IpodWorkResult.Refused("The iPod can't be renamed here. " + NothingChanged)
+        : WithChoicesLock(() => _renamer.Rename(root, identity, name, progress, ct));
 
     public bool AllowPlaylist(string identity, long libraryPlaylistId) => WithChoicesLock(() =>
     {

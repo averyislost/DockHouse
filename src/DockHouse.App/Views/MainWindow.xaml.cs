@@ -135,11 +135,12 @@ public partial class MainWindow : Window
             }
             return;
         }
-        if (mode is "music" or "update" or "about" or "get-info" or "equalizer" or "checkup" or "checkup-made-up" or "smart-words")
+        if (mode is "music" or "update" or "about" or "shortcuts" or "get-info" or "equalizer" or "checkup" or "checkup-made-up" or "smart-words")
         {
             // Same safe practice run, but the main Music view stays in front (screenshots of the menu bar, dividers…).
             _vm.SelectedSource = _vm.MusicSource;
             if (mode == "about") ShowAbout();
+            if (mode == "shortcuts") ShowShortcuts();
             if (mode == "smart-words") _vm.NewSmartPlaylistCommand.Execute(null);
             if (mode is "checkup" or "checkup-made-up") _vm.LibraryCheckupCommand.Execute(null);
             if (mode == "equalizer") _vm.EqualizerCommand.Execute(null);   // not modal: the pictures are then of that window
@@ -536,6 +537,7 @@ public partial class MainWindow : Window
                 case Key.Up: _vm.Volume += VolumeStep; e.Handled = true; return;
                 case Key.Down: _vm.Volume -= VolumeStep; e.Handled = true; return;
                 case Key.L: _vm.FocusNowPlayingCommand.Execute(null); e.Handled = true; return;
+                case Key.OemPeriod when Keyboard.Modifiers == ModifierKeys.Control: if (_vm.HasNowPlaying) _vm.StopPlayback(); e.Handled = true; return;
                 case Key.OemComma: _vm.PlaybackSettingsCommand.Execute(null); e.Handled = true; return;
                 // Ctrl+Alt is AltGr on many keyboards (AltGr+E = €), so never while typing.
                 case Key.E when !typing && Keyboard.Modifiers.HasFlag(ModifierKeys.Alt): _vm.EqualizerCommand.Execute(null); e.Handled = true; return;
@@ -905,6 +907,11 @@ public partial class MainWindow : Window
         menu.Items.Clear();
         // The menu key has no place: it is for the selected one.
         var item = DeviceAt(e.OriginalSource) ?? (e.CursorLeft < 0 ? DeviceList.SelectedItem as SourceItem : null);
+        if (item is not null && _vm.IpodPageFor(item) is { } ipod)
+        {
+            menu.Items.Add(Item("Rename…", ipod.RenameCommand));
+            return;
+        }
         if (item is null || _vm.CdPlayerFor(item) is not { } cd)
         {
             e.Handled = true;
@@ -1050,8 +1057,6 @@ public partial class MainWindow : Window
 
     private void OnExitClick(object sender, RoutedEventArgs e) => Close();   // same as the window's X (asks during a sync)
 
-    private void OnSelectAllClick(object sender, RoutedEventArgs e) => SelectAllSongs();
-
     private void SelectAllSongs()
     {
         if (_vm.CurrentTilePage is { } page)
@@ -1063,8 +1068,6 @@ public partial class MainWindow : Window
         SongGrid.Focus();
         SongGrid.SelectAll();
     }
-
-    private void OnStopClick(object sender, RoutedEventArgs e) => _vm.StopPlayback();
 
     private void OnVolumeUpClick(object sender, RoutedEventArgs e) => _vm.Volume += VolumeStep;
 
@@ -1084,29 +1087,47 @@ public partial class MainWindow : Window
         if (_vm.Updates is { } updates) updates.IsPointedAt = UpdateNote.IsMouseOver;
     }
 
-    private void ShowShortcuts() => MessageWindow.Inform(this, "Keyboard Shortcuts",
+    /// <summary>Sections: a heading line, then "key TAB what it does" lines, then an empty line (MessageWindow.BuildBody).</summary>
+    private void ShowShortcuts() => MessageWindow.InformScrolling(this, "Keyboard Shortcuts",
+        "Playback\n" +
         "Space\tPlay / Pause\n" +
-        "Right / Left\tForward / back 10 seconds in the current song\n" +
         "Ctrl+Right / Left\tNext / Previous song\n" +
-        "Ctrl+Up / Down\tVolume\n" +
+        "Right / Left\tForward / back 10 seconds\n" +
+        "Ctrl+.\tStop\n" +
+        "Ctrl+Up / Down\tVolume up / down\n" +
+        "Ctrl+Alt+E\tEqualizer\n" +
+        "Ctrl+,\tPlayback settings\n\n" +
+        "Songs\n" +
         "Enter\tPlay the selected song\n" +
+        "Type letters\tJump to the first match in the sorted column\n" +
         "Ctrl+A\tSelect all songs in the list\n" +
-        "Delete\tRemove the selected songs (from your library in Music, from the playlist in a playlist)\n" +
-        "Ctrl+F\tSearch (Esc clears)\n" +
         "Ctrl+I\tGet Info\n" +
-        "Ctrl+Z\tUndo the last edit\n" +
-        "Ctrl+3 / 4 / 5 / 0\tRate the selected songs\n" +
+        "Ctrl+3 / 4 / 5\tRate the selected songs 3, 4 or 5 stars\n" +
+        "Ctrl+0\tClear their rating\n" +
+        "Delete\tRemove from your library, or from the playlist you are in\n" +
+        "Ctrl+Z\tUndo the last edit\n\n" +
+        "Library and playlists\n" +
+        "Ctrl+N\tNew playlist\n" +
+        "Ctrl+Shift+N\tNew playlist from the selected songs\n" +
+        "Ctrl+Alt+N\tNew smart playlist\n" +
+        "Ctrl+O\tAdd a music folder\n" +
+        "F5\tCheck music folders for changes\n\n" +
+        "Getting around\n" +
+        "Ctrl+F\tSearch (Esc clears)\n" +
         "Ctrl+L\tShow the song that's playing\n" +
         "Ctrl+1 / Ctrl+2\tCover Flow / Browser\n" +
         "Ctrl+U\tShow or hide Up Next\n" +
-        "Ctrl+,\tPlayback settings\n" +
-        "Ctrl+Alt+N\tNew smart playlist\n" +
-        "Ctrl+N\tNew playlist (Ctrl+Shift+N from selection)\n" +
-        "Ctrl+O\tAdd a music folder\n" +
-        "F5\tCheck music folders for changes\n" +
-        "Left / Right (with no song loaded)\tMove through Cover Flow, or the tiles of Artists, Albums and Genres\n" +
-        "Type letters (song list, browser)\tJump to the first match in the sorted column\n" +
-        "Alt\tThe menu bar (Alt+F for File, and so on)\n\n" +
+        "Ctrl+Shift+M\tMini player, on and off\n" +
+        "F11\tFull-screen porthole, on and off\n" +
+        "Esc\tLeave the mini player or porthole, or close an open tile\n" +
+        "Alt\tThe menu bar (Alt+F for File, and so on)\n" +
+        "Alt+F4\tClose DockHouse\n\n" +
+        "Cover Flow, Artists, Albums and Genres\n" +
+        "Left / Right\tMove through the covers or tiles, when no song is loaded\n" +
+        "Home / End\tGo to the start / end\n\n" +
+        "iPod lists\n" +
+        "Space\tTick or untick the row\n" +
+        "Right / Left\tOpen / close the row\n\n" +
         "Media keys work in the background too. Windows sends them to the app that played last.");
 
     private void ShowAbout()

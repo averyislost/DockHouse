@@ -100,9 +100,7 @@ public sealed partial class MainViewModel
     public RelayCommand NewMixCommand { get; private set; } = null!;
     public RelayCommand NextCommand { get; private set; } = null!;
     public RelayCommand PreviousCommand { get; private set; } = null!;
-    public RelayCommand ToggleShuffleCommand { get; private set; } = null!;
     public RelayCommand CycleRepeatCommand { get; private set; } = null!;
-    public RelayCommand ToggleUpNextCommand { get; private set; } = null!;
     public RelayCommand ShowCoverFlowCommand { get; private set; } = null!;
     public RelayCommand ShowBrowserCommand { get; private set; } = null!;
     public RelayCommand PlayRowCommand { get; private set; } = null!;
@@ -139,9 +137,7 @@ public sealed partial class MainViewModel
         ToggleMoveFeaturedArtistsCommand = new RelayCommand(ToggleMoveFeaturedArtists);
         NextCommand = new RelayCommand(Next);
         PreviousCommand = new RelayCommand(Previous);
-        ToggleShuffleCommand = new RelayCommand(() => Shuffle = !Shuffle);
         CycleRepeatCommand = new RelayCommand(() => Repeat = Repeat switch { RepeatMode.Off => RepeatMode.All, RepeatMode.All => RepeatMode.One, _ => RepeatMode.Off });
-        ToggleUpNextCommand = new RelayCommand(() => ShowUpNext = !ShowUpNext);
         ShowCoverFlowCommand = new RelayCommand(() =>
         {
             if (!ShowCoverFlow) _openingView = true;

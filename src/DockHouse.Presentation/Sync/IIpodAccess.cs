@@ -40,6 +40,10 @@ public interface IIpodAccess
     /// <param name="identity">The iPod the page shows; another one at this drive letter is refused.</param>
     IpodWorkResult RemoveFromIpod(string root, string identity, IReadOnlyList<IpodPlaylistToRemove> playlists, IReadOnlyList<IpodSongToRemove> songs,
         IProgress<IpodSyncProgress>? progress, CancellationToken ct);
+    /// <summary>Gives the iPod another name right away (<see cref="IpodRenamer"/>).</summary>
+    /// <param name="identity">The iPod the page shows; another one at this drive letter is refused.</param>
+    IpodWorkResult Rename(string root, string identity, string name, IProgress<IpodSyncProgress>? progress, CancellationToken ct) =>
+        IpodWorkResult.Refused("The iPod can't be renamed here. Nothing was changed.");
     /// <summary>Lets a library playlist go on the iPod again (<see cref="IpodDeviceRecord.KeptOffPlaylists"/>). False if
     /// the notes can't be changed (none, or from a backup).</summary>
     bool AllowPlaylist(string identity, long libraryPlaylistId);

@@ -43,7 +43,7 @@ public static class FakeIpod
     /// "update" is "music" with the message that a (made-up) newer version is out.
     /// "smart-words" opens New Smart Playlist on the library copy, with the words in DOCKHOUSE_DEBUG_WORDS typed in.
     /// Every practice mode starts in the full window, whatever the real settings say (the switch is saved to the temp ones only).</summary>
-    public static readonly string[] Modes = ["ipod", "ipod-review", "ipod-sync", "ipod-selected", "ipod-overview", "ipod-overview-open", "ipod-unsupported", "ipod-contents", "ipod-backups", "ipod-restore", "ipod-setup", "ipod-erase", "music", "update", "recent", "artists", "albums", "genres", "audiobooks", "podcasts", "cd", "cd-play", "cd-import", "cd-cover", "about", "get-info", "equalizer", "mini", "checkup", "checkup-made-up", "porthole", "porthole-full", "smart-words"];
+    public static readonly string[] Modes = ["ipod", "ipod-review", "ipod-sync", "ipod-selected", "ipod-overview", "ipod-overview-open", "ipod-unsupported", "ipod-contents", "ipod-backups", "ipod-restore", "ipod-setup", "ipod-erase", "music", "update", "recent", "artists", "albums", "genres", "audiobooks", "podcasts", "cd", "cd-play", "cd-import", "cd-cover", "about", "shortcuts", "get-info", "equalizer", "mini", "checkup", "checkup-made-up", "porthole", "porthole-full", "smart-words"];
 
     /// <summary>The practice CD's converter: the usual one, else the copy in the project's tools\ffmpeg (build.cmd puts
     /// it beside the app, a Debug build doesn't). Null when neither is there: Import is then off with its reason.</summary>
@@ -229,7 +229,8 @@ public sealed class PracticeIpodAccess : IIpodAccess
             _ => model,
             _ => Ejected,
             new IpodPlaylistRemover(records, Guid, _ => model, backups), new IpodBackups(library, records, Guid, _ => model, backups),
-            new IpodSetup(records, Guid, _ => model, () => [FakeIpod.Guid], r => r == FakeIpod.Root, backups));
+            new IpodSetup(records, Guid, _ => model, () => [FakeIpod.Guid], r => r == FakeIpod.Root, backups),
+            new IpodRenamer(records, Guid, _ => model, backupRoot: backups));   // no drive name: the practice iPod is a folder on this PC's own drive
     }
 
     public const string Ejected = "This is a practice iPod for screenshots, so there's nothing to eject.";
@@ -280,6 +281,8 @@ public sealed class PracticeIpodAccess : IIpodAccess
 
     public IpodWorkResult RemoveFromIpod(string root, string identity, IReadOnlyList<IpodPlaylistToRemove> playlists, IReadOnlyList<IpodSongToRemove> songs,
         IProgress<IpodSyncProgress>? progress, CancellationToken ct) => _inner.RemoveFromIpod(root, identity, playlists, songs, progress, ct);
+    public IpodWorkResult Rename(string root, string identity, string name, IProgress<IpodSyncProgress>? progress, CancellationToken ct) =>
+        _inner.Rename(root, identity, name, progress, ct);
     public IIpodBackups? Backups => _inner.Backups;
     public IIpodSetup? Setup => _inner.Setup;
     public bool AllowPlaylist(string identity, long libraryPlaylistId) => _inner.AllowPlaylist(identity, libraryPlaylistId);

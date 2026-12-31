@@ -15,7 +15,7 @@ public sealed partial class MainViewModel
     {
         public required string Root { get; init; }
         /// <summary>The volume label seen when it arrived. A new label on the same drive may be a different iPod.</summary>
-        public required string? Label { get; init; }
+        public required string? Label { get; set; }
         public required SourceItem Item { get; init; }
         public required IpodPageViewModel Page { get; init; }
         /// <summary>The person ejected it; the "ejected" message stays on the status line when it disappears.</summary>
@@ -83,6 +83,9 @@ public sealed partial class MainViewModel
         foreach (var device in _devices.ToList())
         {
             var match = seen.FirstOrDefault(s => SameRoot(s.Root, device.Root));
+            // Renamed by DockHouse itself: the same iPod (FAT32 may show the name in capitals).
+            if (match is not null && !device.Page.IsSyncing && device.Page.GivenVolumeLabel is { } given
+                && string.Equals(given, match.VolumeLabel?.Trim(), StringComparison.OrdinalIgnoreCase)) device.Label = match.VolumeLabel;
             if (match is not null && (SameLabel(match.VolumeLabel, device.Label) || device.Page.IsSyncing)) continue;
             if (device.Page.IsSyncing)
             {
@@ -125,6 +128,9 @@ public sealed partial class MainViewModel
         _ejectedMessage = null;
         if (Activity == shown.Message) Activity = null;
     }
+
+    /// <summary>The page of an iPod in the sidebar (its right-click menu), or null.</summary>
+    public IpodPageViewModel? IpodPageFor(SourceItem item) => _devices.FirstOrDefault(d => ReferenceEquals(d.Item, item))?.Page;
 
     private Device AddDevice(IpodDriveSeen drive)
     {

@@ -23,6 +23,7 @@ public static class IpodBackupText
         IpodBackupReason.Sync => "Before a sync",
         IpodBackupReason.Removal => "Before removing",
         IpodBackupReason.Restore => "Before a restore",
+        IpodBackupReason.Rename => "Before renaming",
         IpodBackupReason.Manual => "Made by hand",
         _ => "",
     };

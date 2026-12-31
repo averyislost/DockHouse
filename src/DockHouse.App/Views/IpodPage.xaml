@@ -170,7 +170,21 @@
                                 c:IpodPaint.Colors="{Binding PictureColors}" />
 
                 <StackPanel Grid.Column="1" Margin="20,2,16,0" VerticalAlignment="Top">
-                    <TextBlock Text="{Binding Name}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <!-- The name is a button that looks like plain text: a click renames the iPod (also in the sidebar's right-click menu). -->
+                    <Button Command="{Binding RenameCommand}" HorizontalAlignment="Left" Cursor="Hand" ToolTip="Click to rename"
+                            AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="Renames this iPod">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <TextBlock x:Name="NameText" Text="{Binding Name}" Foreground="{DynamicResource TextBrush}" Background="Transparent"
+                                           FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
                     <TextBlock Text="{Binding ModelLine}" Style="{StaticResource Muted}" Margin="0,2,0,0" TextWrapping="Wrap"
                                Visibility="{Binding ModelLine, Converter={StaticResource NotEmptyToVis}}" />
                     <TextBlock Text="{Binding DetailLine}" Style="{StaticResource Muted}" Margin="0,2,0,0"
@@ -540,7 +554,8 @@
                         </TextBlock>
                     </WrapPanel>
                     <!-- 4, 2 or 1 lists per row by the page's width (IpodPageLayout.PickerColumns); each list keeps a fixed
-                         height, so it stays virtualised inside the page's scroll viewer. -->
+                         height, so it stays virtualised inside the page's scroll viewer. CacheLength 0: rows made ahead, off screen,
+                         held up frames for up to 30 ms while scrolling (measured Dec 31 2026). -->
                     <Grid x:Name="PickerArea">
                         <UniformGrid Margin="-6,0" Columns="{Binding ActualWidth, ElementName=PickerArea, Converter={StaticResource PickerColumns}}">
                             <!-- Each heading has a check box that selects or unselects every row the list shows now: ticked
@@ -551,7 +566,7 @@
                                 </CheckBox>
                                 <!-- Order: Playlists, Artists, Albums, Genres. A click (plain or Ctrl) ticks a row, Shift+click ticks
                                      a range; nothing is highlighted. Playlists and Albums have the right-click Format menu. -->
-                                <ListBox Style="{StaticResource PlainList}" Height="280" ItemsSource="{Binding Playlists}" ItemTemplate="{StaticResource PickerRow}"
+                                <ListBox Style="{StaticResource PlainList}" Height="280" ItemsSource="{Binding Playlists}" ItemTemplate="{StaticResource PickerRow}" VirtualizingPanel.CacheLength="0"
                                          ItemContainerStyle="{StaticResource PickerItem}" AutomationProperties.Name="Playlists"
                                          PreviewMouseLeftButtonDown="OnPickerMouseDown" PreviewMouseLeftButtonUp="OnPickerMouseUp" PreviewKeyDown="OnPickerKeyDown"
                                          ContextMenuOpening="OnPickerContextMenuOpening">
@@ -564,7 +579,7 @@
                                 <CheckBox Style="{StaticResource ListHeadingCheck}" IsChecked="{Binding ArtistsAllSelected}" AutomationProperties.Name="Select all artists">
                                     <TextBlock Text="{Binding ArtistsHeader}" Style="{StaticResource ListHeader}" Margin="0" />
                                 </CheckBox>
-                                <ListBox Style="{StaticResource PlainList}" Height="280" ItemsSource="{Binding Artists}" ItemTemplate="{StaticResource PickerRow}"
+                                <ListBox Style="{StaticResource PlainList}" Height="280" ItemsSource="{Binding Artists}" ItemTemplate="{StaticResource PickerRow}" VirtualizingPanel.CacheLength="0"
                                          ItemContainerStyle="{StaticResource PickerItem}" AutomationProperties.Name="Artists"
                                          PreviewMouseLeftButtonDown="OnPickerMouseDown" PreviewMouseLeftButtonUp="OnPickerMouseUp" PreviewKeyDown="OnPickerKeyDown" />
                             </StackPanel>
@@ -572,7 +587,7 @@
                                 <CheckBox Style="{StaticResource ListHeadingCheck}" IsChecked="{Binding AlbumsAllSelected}" AutomationProperties.Name="Select all albums">
                                     <TextBlock Text="{Binding AlbumsHeader}" Style="{StaticResource ListHeader}" Margin="0" />
                                 </CheckBox>
-                                <ListBox Style="{StaticResource PlainList}" Height="280" ItemsSource="{Binding Albums}" ItemTemplate="{StaticResource PickerRow}"
+                                <ListBox Style="{StaticResource PlainList}" Height="280" ItemsSource="{Binding Albums}" ItemTemplate="{StaticResource PickerRow}" VirtualizingPanel.CacheLength="0"
                                          ItemContainerStyle="{StaticResource PickerItem}" AutomationProperties.Name="Albums"
                                          PreviewMouseLeftButtonDown="OnPickerMouseDown" PreviewMouseLeftButtonUp="OnPickerMouseUp" PreviewKeyDown="OnPickerKeyDown"
                                          ContextMenuOpening="OnPickerContextMenuOpening">
@@ -585,7 +600,7 @@
                                 <CheckBox Style="{StaticResource ListHeadingCheck}" IsChecked="{Binding GenresAllSelected}" AutomationProperties.Name="Select all genres">
                                     <TextBlock Text="{Binding GenresHeader}" Style="{StaticResource ListHeader}" Margin="0" />
                                 </CheckBox>
-                                <ListBox Style="{StaticResource PlainList}" Height="280" ItemsSource="{Binding Genres}" ItemTemplate="{StaticResource PickerRow}"
+                                <ListBox Style="{StaticResource PlainList}" Height="280" ItemsSource="{Binding Genres}" ItemTemplate="{StaticResource PickerRow}" VirtualizingPanel.CacheLength="0"
                                          ItemContainerStyle="{StaticResource PickerItem}" AutomationProperties.Name="Genres"
                                          PreviewMouseLeftButtonDown="OnPickerMouseDown" PreviewMouseLeftButtonUp="OnPickerMouseUp" PreviewKeyDown="OnPickerKeyDown" />
                             </StackPanel>

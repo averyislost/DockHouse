@@ -6,15 +6,24 @@
         Background="{DynamicResource ContentBackground}"
         Foreground="{DynamicResource TextBrush}" UseLayoutRounding="True"
         FontFamily="{StaticResource UiFont}" FontSize="13" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale">
-    <StackPanel Margin="24,20,24,18">
+    <Grid Margin="24,20,24,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
         <TextBlock x:Name="Heading" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10" TextWrapping="Wrap" />
         <!-- Plain paragraphs, or a two-column table for "key<TAB>description" lines. -->
-        <StackPanel x:Name="Body" />
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
+        <!-- It scrolls only in InformScrolling; every other message is as tall as its text. -->
+        <ScrollViewer x:Name="BodyScroll" Grid.Row="1" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" Focusable="False"
+                      FocusVisualStyle="{x:Null}">
+            <StackPanel x:Name="Body" />
+        </ScrollViewer>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
             <Button x:Name="CancelButton" Content="Cancel" Style="{StaticResource RaisedButton}" IsCancel="True" MinWidth="88" Margin="0,0,10,0" />
             <!-- Only for three-way questions (e.g. Remove from Library Only); hidden otherwise. -->
             <Button x:Name="SecondButton" Style="{StaticResource RaisedButton}" MinWidth="88" Margin="0,0,10,0" Padding="14,0" Visibility="Collapsed" Click="OnSecond" />
             <Button x:Name="OkButton" Content="OK" Style="{StaticResource AccentButton}" IsDefault="True" MinWidth="88" Click="OnOk" />
         </StackPanel>
-    </StackPanel>
+    </Grid>
 </Window>

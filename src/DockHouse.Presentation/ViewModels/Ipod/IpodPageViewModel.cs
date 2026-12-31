@@ -103,6 +103,7 @@ public sealed partial class IpodPageViewModel : ObservableObject, IDisposable
         TickAllCommand = new RelayCommand(p => SetListTicked(p, true), p => CanSetListTicked(p, true));
         UntickAllCommand = new RelayCommand(p => SetListTicked(p, false), p => CanSetListTicked(p, false));
         SetUpCommand = new RelayCommand(() => _ = SetUpAsync(), () => WhyNotSetUp() is null);
+        RenameCommand = new RelayCommand(() => _ = RenameAsync(), () => WhyNotChange() is null && _identity is not null);
         EraseCommand = new RelayCommand(() => _ = EraseAsync(), () => WhyNotErase() is null);
         Contents = new IpodContentsViewModel(this);
         Backups = new IpodBackupsViewModel(this);

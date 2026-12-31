@@ -199,7 +199,8 @@ public partial class App : Application
             var converter = ffmpeg is null ? null : new DockHouse.Core.Conversion.FfmpegConverter(ffmpeg);
             var runner = new IpodSyncRunner(_library, records, editor, guid, model, converter: converter);   // backups: the usual %LOCALAPPDATA% place
             var access = new IpodAccess(records, runner, guid, model, DriveEject.Eject, new IpodPlaylistRemover(records, guid, model),
-                new IpodBackups(_library, records, guid, model), new IpodSetup(records, guid, model, IpodDevice.AppleUsbSerials, IpodDisk.IsIpod));
+                new IpodBackups(_library, records, guid, model), new IpodSetup(records, guid, model, IpodDevice.AppleUsbSerials, IpodDisk.IsIpod),
+                new IpodRenamer(records, guid, model, IpodVolumeLabel.Set));
             _viewModel.IpodLinkedSongs = records.LinkedLibraryIds;   // read-only: warns before songs leave the library
             _recycler = new ShellFileRecycler();   // Recycle Bin only; not offered in the practice mode
             _viewModel.Recycler = _recycler;
@@ -272,7 +273,7 @@ public partial class App : Application
     }
 
     /// <summary>Debug builds: the DOCKHOUSE_DEBUG_OPEN practice mode ("ipod", "ipod-review", "ipod-sync",
-    /// "ipod-selected", "ipod-contents", "ipod-unsupported", "music", "recent", "artists", "albums", "genres", "cd", "cd-play", "cd-import", "cd-cover", "about", "get-info", "equalizer", "mini"), else null. Always null in Release.</summary>
+    /// "ipod-selected", "ipod-contents", "ipod-unsupported", "music", "recent", "artists", "albums", "genres", "cd", "cd-play", "cd-import", "cd-cover", "about", "shortcuts", "get-info", "equalizer", "mini"), else null. Always null in Release.</summary>
     public static string? PracticeOpen { get; private set; }
 
     /// <summary>Debug builds with DOCKHOUSE_DEBUG_OPEN=ipod…: the page shows a practice iPod made in %TEMP%.</summary>

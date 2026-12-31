@@ -11,7 +11,7 @@ namespace DockHouse.SelfTest;
 public static class MainViewModelDeviceTests
 {
     /// <summary>A main view model with a fake watcher and a page factory over the given rigs.</summary>
-    private sealed class Setup : IDisposable
+    internal sealed class Setup : IDisposable
     {
         public required MainViewModel Vm { get; init; }
         public required FakeIpodWatcher Watcher { get; init; }
@@ -27,7 +27,7 @@ public static class MainViewModelDeviceTests
         }
     }
 
-    private static Setup Make(params IpodSyncRunnerTests.Rig[] rigs)
+    internal static Setup Make(params IpodSyncRunnerTests.Rig[] rigs)
     {
         var work = Path.Combine(Path.GetTempPath(), "dockhouse-devices-" + Guid.NewGuid().ToString("N")[..8]);
         var library = new MusicLibrary(null);
