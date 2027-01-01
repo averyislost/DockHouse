@@ -2,7 +2,7 @@
 
 Your music library, your CDs, and your iPod, all in one place. DockHouse is a free, open-source music player for Windows, with a layout that feels familiar, and easy to use. 
 
-**Early version (0.7).** It currently does nearly everything planned for the full release, but it has not gone through large-scale user testing. 
+**Early version (0.8).** It currently does nearly everything planned for the full release, but it has not gone through large-scale user testing. 
 
 ![The Music view: Cover Flow above the songs of the chosen album](screenshots/cover-flow.png)
 
@@ -11,11 +11,15 @@ Your music library, your CDs, and your iPod, all in one place. DockHouse is a fr
 - **Library**: add your personal music folders (nothing is moved or copied into the application). DockHouse reads MP3, AAC/M4A, ALAC, FLAC, WAV, AIFF, Ogg, Opus and WMA. DockHouse will keep watching the folders you add for any changes. DockHouse has been built to support large music libraries.
 - **Views**: Cover Flow and pages for Artists, Albums, Genres and Recently Added, in light or dark mode, with a choice of accent colors.
 - **Playback**: gapless or crossfade, Up Next, shuffle and repeat, volume levelling, a 10-band equalizer, a sleep timer, a mini player and a full-screen nautical-inspired porthole visualizer. Works with media keys and Windows' own media controls.
-- **Playlists**: standard, and smart playlists with your own rules. You can also describe a playlist in plain text ("an hour of jazz and folk, 4 stars or more") and DockHouse makes the rules. Works best if your library has "Genre" filled out in song details. 
+- **Lyrics**: shown beside Up Next, with the line being sung highlighted when the lyrics have times. DockHouse uses the lyrics in your music files, or looks them up on [LRCLIB](https://lrclib.net) and saves them into the files. You can edit them, and they go to your iPod with the next sync.
+- **Playlists**: standard, and smart playlists with your own rules. You can also describe a playlist in plain text ("an hour of jazz and folk, 4 stars or more") and DockHouse makes the rules. Works best if your library has "Genre" filled out in song details. Playlists can also be opened from and saved to playlist files (M3U).
 - **Get Info**: edit the details and cover of one song or hundreds at once, with undo capability.
-- **Library Checkup** finds missing covers, gaps in albums and duplicates for bulk editing, and can look up missing details and covers on MusicBrainz for you to review. It can also move featured artists into song names, so your artist lists stay tidy. Eases large library cleanup. 
+- **Library Checkup** finds missing covers, missing lyrics, gaps in albums and duplicates for bulk editing, and can look up missing details and covers on MusicBrainz for you to review. It can also move featured artists into song names, so your artist lists stay tidy. Eases large library cleanup. 
 - **CDs**: play or import CDs as FLAC, ALAC, AAC or MP3. Names and covers are looked up, and songs are checked against the CUETools Database for accuracy. 
 - **iPod**: sync your whole library or only what you choose, with a preview before anything changes. Play counts and ratings sync back and forth, songs the iPod can't play are converted, and music can be copied back to the PC.
+  - **Library too big for your iPod?** DockHouse fills it for you: half with your most played songs, and half with a random mix that changes with every sync.
+  - **Repairs while syncing**: songs and covers that went missing from the iPod are sent again, and cover pictures no song uses are cleared out.
+  - **Looking after the iPod**: rename it, set up a freshly restored one, or erase it and start over.
 - **Podcasts and audiobooks**, have their own section in the application. Podcasts have a browser feature with search functionality. Both are capable of syncing with iPods. 
 
 ## Screenshots
@@ -36,7 +40,7 @@ The mini player:
 
 ## Currently supported iPods
 
-iPod syncing in DockHouse is ported from [iOpenPod](https://github.com/TheRealSavi/iOpenPod) and builds on its developers' extensive work. In DockHouse, it has been successfully tested on the iPod classic 7th generation only. It is switched on for every other iPod DockHouse recognises except the 1st and 2nd generation, but **other iPods are untested**, and the iPod nano 5th to 7th generation carries the most risk because syncing it is more complex.
+iPod syncing in DockHouse is ported from [iOpenPod](https://github.com/TheRealSavi/iOpenPod) and builds on its developers' extensive work. In DockHouse, it has been successfully tested on the iPod classic 6th and 7th generation only. It is switched on for every other iPod DockHouse recognises except the 1st and 2nd generation, but **other iPods are untested**, and the iPod nano 5th to 7th generation carries the most risk because syncing it is more complex.
 
 DockHouse backs up the iPod's song list before every sync. That backup holds no music, but it does hold the list of music on the iPod and its playlists.
 
@@ -84,7 +88,6 @@ Your library and settings stay on your PC, in your own Windows user folder. Ther
 
 - Importing ratings, play counts and playlists from MediaMonkey and iTunes
 - Looking up missing or messy song details
-- A "Repair this iPod" check
 
 ## Support DockHouse
 
